@@ -1,99 +1,124 @@
 {
-  "aggiornato": "2026-11-24T09:30",
-  "in_breve": "Capisci bene quando vedi prima a cosa serve una cosa e qualche numero concreto. Ti frenano tre abitudini: saltare giorni di fila, andare avanti senza chiudere gli esercizi e non rifare gli errori.",
-  "priorita": "chiusura",
+  "aggiornato": "2026-11-29T18:00",
+  "in_breve": "Settimana buona in Analisi: capitoli 1-6 fatti in tre giorni e tutti gli esercizi mandati al tutor. Ora il problema è l'equilibrio: Fondamenti non è mai partito (esame 21/01) e Geometria riparte da zero con calma. La priorità è studiare tutti i giorni tutte e tre le materie, anche poco.",
+  "priorita": "costanza",
   "parametri": [
     {
       "id": "costanza",
       "nome": "Costanza",
       "voto": 2,
-      "prima": null,
+      "prima": 2,
       "fonte": "misurato",
-      "perche": "Dal 20 al 21 novembre nessuna sessione con i tutor; ripartito il 22. Fondamenti non è ancora partito: 3 giorni del piano da recuperare.",
-      "migliora": "Ogni giorno almeno 30 minuti, anche se sei stanco: compila la scheda INIZIO STUDIO e fai solo il primo pezzo del piano. Un giorno corto vale più di un giorno saltato."
+      "perche": "Analisi tre giorni di fila (24, 25 e 26/11), poi dal 27 al 29/11 nessuna sessione registrata. Fondamenti non è ancora partito: zero sessioni, e l'esame è il 21/01. Geometria: nessuna sessione con esercizi, solo la ripartenza del capitolo 1 il 28/11.",
+      "migliora": "Fondamenti deve partire questa settimana: anche 30 minuti al giorno, primo capitolo della lavagna. Ogni giorno compila la scheda INIZIO STUDIO e fai almeno il primo pezzo del piano, anche se sei stanco."
     },
     {
       "id": "velocita",
       "nome": "Velocità",
       "voto": 3,
-      "prima": null,
+      "prima": 3,
       "fonte": "misurato",
-      "perche": "Sulle cose del liceo sei rapido (logica, induzione, Gauss). Sulle cose nuove rallenti, ed è normale. Il problema è il ritmo rispetto al piano: Analisi e Fondamenti sono indietro (i giorni esatti sono nella misura qui sotto).",
-      "migliora": "Sulle cose che sai: un esercizio di verifica e avanti. Sulle cose nuove: massimo un concetto e poi subito un esercizio del prof."
+      "perche": "In Analisi hai fatto i capitoli 1-6 della lavagna in tre giorni (35 esercizi): ottimo ritmo. Però Geometria riparte dal capitolo 1 e Fondamenti è fermo, quindi rispetto al piano sei indietro su due materie su tre.",
+      "migliora": "Tieni il ritmo di Analisi ma dividi il tempo come dice il piano: Analisi 2 ore, Fondamenti 1 ora, Geometria 45-60 minuti."
     },
     {
       "id": "comprensione",
       "nome": "Comprensione",
       "voto": 3,
-      "prima": null,
+      "prima": 3,
       "fonte": "stima",
-      "perche": "Capisci bene se parti da utilità e numeri concreti (radici n-esime con lo slider). I carabinieri erano segnati come spiegati ma non li avevi capiti, e sul carabiniere di sotto c'è ancora un dubbio.",
-      "migliora": "Appena una cosa non ti torna dillo subito con \"non ho capito questo passaggio\". Prima di una formula chiedi un esempio con i numeri."
+      "perche": "In Analisi capisci quando vedi i numeri: 35 esercizi su 35 alla fine giusti. In Geometria il 28/11 hai detto che non capivi nulla perché gli spazi vettoriali sono del tutto nuovi per te: il capitolo 1 è stato rifatto in 6 lezioni lente. Buon segnale: hai notato subito che i 5 assiomi erano citati ma non spiegati.",
+      "migliora": "Negli argomenti nuovi (Geometria, Fondamenti) una lezione corta alla volta e premi \"Non ho capito\" appena un passo non ti torna. Meglio due lezioni capite bene che sei di corsa."
     },
     {
       "id": "concentrazione",
       "nome": "Concentrazione",
       "voto": 3,
-      "prima": null,
+      "prima": 3,
       "fonte": "stima",
-      "perche": "Il 19/11 ti sei bloccato dopo troppa teoria di fila. Molti errori di Geometria sono di distrazione (segni, |z| al posto di |z|², quadrante).",
-      "migliora": "Blocchi da 25-30 minuti con 5 minuti di pausa, telefono lontano. Mai più di un concetto nuovo senza un esercizio in mezzo."
+      "perche": "Nessun dato nuovo sulla concentrazione: le sessioni non hanno ancora il voto 1-5. Studi spesso di notte: va bene se tieni, ma gli errori dopo aiuto in Analisi sono arrivati verso la fine delle sessioni lunghe.",
+      "migliora": "Blocchi da 25-30 minuti con 5 minuti di pausa. A fine sessione di' al tutor quanto eri concentrato da 1 a 5, così il voto diventa misurato."
     },
     {
       "id": "precisione",
       "nome": "Precisione nei calcoli",
-      "voto": 2,
-      "prima": null,
+      "voto": 3,
+      "prima": 2,
       "fonte": "misurato",
-      "perche": "In Geometria 5 errori ricorrenti aperti, quasi tutti di calcolo: segni, prodotti lasciati a metà, quadrante sbagliato nella forma polare.",
-      "migliora": "Prima di dare la risposta: 30 secondi di controllo finale (segni, quadrante, rimetti il risultato nell'esercizio). Scrivi tutti i passaggi, anche quelli \"ovvi\"."
+      "perche": "In Analisi alla fine tutti giusti (35 su 35), ma 9 solo dopo un errore o un aiuto: serie geometrica (somma 1/(1−q), caso q>1) e 1/n^p con p=1/2. In Geometria restano aperti gli errori di calcolo sui complessi (segni, |z|², quadrante).",
+      "migliora": "Prima di dare la risposta: 30 secondi di controllo (segni, condizione su q o su p, rimetti il risultato nell'esercizio). Scrivi tutti i passaggi."
     },
     {
       "id": "autonomia",
       "nome": "Autonomia",
-      "voto": 2,
-      "prima": null,
+      "voto": 3,
+      "prima": 2,
       "fonte": "misurato",
-      "perche": "Solo 3 argomenti sono \"lo so fare da solo\". Quasi tutto il resto è \"con aiuto\" o non ancora verificato.",
-      "migliora": "Sulla lavagna prova sempre l'esercizio da solo almeno 5 minuti prima di aprire \"aiuto\" o \"soluzione\"."
+      "perche": "In Analisi circa 3 esercizi su 4 al primo colpo (26 su 35), gli altri con aiuto. In Geometria e Fondamenti non c'è ancora niente fatto da solo.",
+      "migliora": "Sulla lavagna prova sempre almeno 5 minuti da solo prima di aprire \"aiuto\" o \"soluzione\"."
     },
     {
       "id": "chiusura",
       "nome": "Chiudere gli esercizi",
-      "voto": 1,
-      "prima": null,
+      "voto": 3,
+      "prima": 1,
       "fonte": "misurato",
-      "perche": "Dal 22/11 hai detto \"andiamo avanti\" senza mandare i risultati: nessun capitolo della lavagna risulta verificato. Per il tutor un esercizio non mandato vale come non fatto.",
-      "migliora": "Alla fine di ogni capitolo premi \"Copia i miei risultati per il tutor\" e incollali in chat, anche se sono sbagliati. È la cosa che ti fa salire di più tutti gli altri parametri."
+      "perche": "Grande passo avanti in Analisi: 35 esercizi tentati, 35 mandati al tutor, 0 lasciati. Il 24/11 era il punto più debole. Manca lo stesso in Geometria e Fondamenti, dove non ci sono ancora risultati mandati.",
+      "migliora": "Continua così e fallo anche in Geometria: a fine lezione premi \"Copia i miei risultati\" e incollali al tutor."
     },
     {
       "id": "ripasso",
       "nome": "Ripasso degli errori",
       "voto": 1,
-      "prima": null,
+      "prima": 1,
       "fonte": "misurato",
-      "perche": "0 errori ricorrenti risolti su 9. Le schede errori di Analisi e dei complessi sono ancora da fare.",
-      "migliora": "La domenica rifai la scheda errori della settimana. Un errore conta come risolto quando non lo rifai per 2 sessioni."
+      "perche": "0 errori ricorrenti risolti su 11 (6 in Analisi, 5 in Geometria). Le radici n-esime di somme sono già tornate 4 volte e la serie geometrica 3 volte. La scheda errori della domenica non è stata ancora fatta.",
+      "migliora": "Oggi (domenica): 15 minuti sulla scheda errori di Analisi, prima radici n-esime di somme e serie geometrica. Un errore conta come risolto quando non lo rifai per 2 sessioni."
     }
   ],
   "punti_forza": [
-    "Chiedi il perché delle formule: è il modo giusto di studiare matematica.",
-    "Radici n-esime dei complessi, Gauss e induzione: le fai da solo e giuste.",
-    "Quando vedi i numeri concreti capisci in fretta anche le dimostrazioni.",
-    "Sai dire cosa ti serve (lavagne, notazione completa): il metodo si adatta a te."
+    "Chiudi gli esercizi: in Analisi 35 tentati e 35 mandati al tutor.",
+    "Ritmo alto quando parti: sei capitoli di Analisi in tre giorni.",
+    "Dici chiaro quando non capisci (Geometria 28/11) e noti quando manca un pezzo (i 5 assiomi): così il metodo si adatta a te.",
+    "Chiedi il perché delle formule e vuoi tutti i passaggi: è il modo giusto di studiare matematica."
   ],
   "come_impari": [
-    "Prima a cosa serve, poi la definizione, poi un esempio svolto, poi UN esercizio da solo.",
-    "Numeri concreti prima della formula generale.",
-    "Lavagna interattiva invece delle formule scritte in chat.",
-    "Checklist corta e quadro chiaro di quanto manca, niente percentuali inventate."
+    "Prima un problema che non sai risolvere, poi lo strumento che lo risolve.",
+    "Negli argomenti del tutto nuovi: un passo alla volta, con un controllo veloce e il pulsante \"Non ho capito\".",
+    "Numeri concreti prima della formula generale, e tutti i passaggi scritti.",
+    "Lavagna interattiva invece delle formule scritte in chat."
   ],
   "allarmi": [
-    "Troppa teoria di fila senza esercizi: ti blocchi. Fermati e fai un esercizio del prof.",
-    "\"Andiamo avanti\" senza risposta: l'argomento resta non verificato.",
-    "Errori chiamati \"distrazioni\" e lasciati lì: tornano all'esame."
+    "Una materia che non parte: Fondamenti è a zero sessioni e l'esame è il 21/01.",
+    "Giorni vuoti dopo giorni pieni: meglio 30 minuti ogni giorno che tre giorni lunghi e poi niente.",
+    "Errori che tornano (radici n-esime 4 volte, serie geometrica 3 volte) e non vengono ripassati: tornano all'esame."
   ],
   "storico": [
-    { "data": "2026-11-24", "voti": { "costanza": 2, "velocita": 3, "comprensione": 3, "concentrazione": 3, "precisione": 2, "autonomia": 2, "chiusura": 1, "ripasso": 1 } }
+    {
+      "data": "2026-11-24",
+      "voti": {
+        "costanza": 2,
+        "velocita": 3,
+        "comprensione": 3,
+        "concentrazione": 3,
+        "precisione": 2,
+        "autonomia": 2,
+        "chiusura": 1,
+        "ripasso": 1
+      }
+    },
+    {
+      "data": "2026-11-29",
+      "voti": {
+        "costanza": 2,
+        "velocita": 3,
+        "comprensione": 3,
+        "concentrazione": 3,
+        "precisione": 3,
+        "autonomia": 3,
+        "chiusura": 3,
+        "ripasso": 1
+      }
+    }
   ]
 }
