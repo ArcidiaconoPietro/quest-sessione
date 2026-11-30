@@ -1,16 +1,16 @@
 {
-  "aggiornato": "2026-11-29T18:00",
-  "in_breve": "Settimana buona in Analisi: capitoli 1-6 fatti in tre giorni e tutti gli esercizi mandati al tutor. Ora il problema è l'equilibrio: Fondamenti non è mai partito (esame 21/01) e Geometria riparte da zero con calma. La priorità è studiare tutti i giorni tutte e tre le materie, anche poco.",
+  "aggiornato": "2026-11-30T11:30",
+  "in_breve": "Settimana buona: in Analisi capitoli 1-6 in tre giorni e in Geometria tutto il capitolo 1 rifatto da zero, sempre con i risultati mandati ai tutor. Ora il problema è Fondamenti: non è mai partito e l'esame è il 21/01. La priorità è studiare tutti i giorni tutte e tre le materie, anche poco.",
   "priorita": "costanza",
   "parametri": [
     {
       "id": "costanza",
       "nome": "Costanza",
-      "voto": 2,
+      "voto": 3,
       "prima": 2,
       "fonte": "misurato",
-      "perche": "Analisi tre giorni di fila (24, 25 e 26/11), poi dal 27 al 29/11 nessuna sessione registrata. Fondamenti non è ancora partito: zero sessioni, e l'esame è il 21/01. Geometria: il 28/11 hai ripreso il capitolo 1 da zero (lezione 1 fatta, lezione 2 in corso), ma senza risultati mandati al tutor.",
-      "migliora": "Fondamenti deve partire questa settimana: anche 30 minuti al giorno, primo capitolo della lavagna. Ogni giorno compila la scheda INIZIO STUDIO e fai almeno il primo pezzo del piano, anche se sei stanco."
+      "perche": "Analisi il 24, 25 e 26/11; Geometria il 28 e 29/11 (tutte e 6 le lezioni del capitolo 1). Solo il 27/11 è rimasto vuoto. Ma Fondamenti non è ancora partito: zero sessioni, e l'esame è il 21/01.",
+      "migliora": "Fondamenti deve partire questa settimana: anche 30 minuti al giorno, primo capitolo della lavagna. Ogni giorno almeno un pezzo di ogni materia del piano, anche se sei stanco."
     },
     {
       "id": "velocita",
@@ -27,7 +27,7 @@
       "voto": 3,
       "prima": 3,
       "fonte": "stima",
-      "perche": "In Analisi capisci quando vedi i numeri: 35 esercizi su 35 alla fine giusti. In Geometria il 28/11 hai detto che non capivi nulla perché gli spazi vettoriali sono del tutto nuovi per te: il capitolo 1 è stato rifatto in 6 lezioni lente. Buon segnale: hai notato subito che i 5 assiomi erano citati ma non spiegati.",
+      "perche": "In Analisi capisci quando vedi i numeri: 35 esercizi su 35 alla fine giusti. In Geometria gli spazi vettoriali erano del tutto nuovi: col capitolo 1 rifatto in 6 lezioni lente hai finito tutti i 51 passi senza mai premere \"Non ho capito\". Hai sbagliato al primo colpo 5 controlli (Q è un campo?, quale insieme è un sottospazio, combinazioni lineari). Buon segnale: hai notato subito che i 5 assiomi erano citati ma non spiegati.",
       "migliora": "Negli argomenti nuovi (Geometria, Fondamenti) una lezione corta alla volta e premi \"Non ho capito\" appena un passo non ti torna. Meglio due lezioni capite bene che sei di corsa."
     },
     {
@@ -36,7 +36,7 @@
       "voto": 3,
       "prima": 3,
       "fonte": "stima",
-      "perche": "Nessun dato nuovo sulla concentrazione: le sessioni non hanno ancora il voto 1-5. Studi spesso di notte: va bene se tieni, ma gli errori dopo aiuto in Analisi sono arrivati verso la fine delle sessioni lunghe.",
+      "perche": "Primo dato misurato: nella sessione di Geometria del capitolo 1 ti sei dato 4 su 5. Studi spesso di notte: gli errori dopo aiuto in Analisi sono arrivati verso la fine delle sessioni lunghe.",
       "migliora": "Blocchi da 25-30 minuti con 5 minuti di pausa. A fine sessione di' al tutor quanto eri concentrato da 1 a 5, così il voto diventa misurato."
     },
     {
@@ -54,7 +54,7 @@
       "voto": 3,
       "prima": 2,
       "fonte": "misurato",
-      "perche": "In Analisi circa 3 esercizi su 4 al primo colpo (26 su 35), gli altri con aiuto. In Geometria e Fondamenti non c'è ancora niente fatto da solo.",
+      "perche": "In Analisi circa 3 esercizi su 4 al primo colpo (26 su 35). In Geometria 46 controlli su 51 giusti al primo colpo nel capitolo 1; degli 8 esercizi non sappiamo ancora quanti erano giusti. Fondamenti: niente fatto.",
       "migliora": "Sulla lavagna prova sempre almeno 5 minuti da solo prima di aprire \"aiuto\" o \"soluzione\"."
     },
     {
@@ -63,8 +63,8 @@
       "voto": 3,
       "prima": 1,
       "fonte": "misurato",
-      "perche": "Grande passo avanti in Analisi: 35 esercizi tentati, 35 mandati al tutor, 0 lasciati. Il 24/11 era il punto più debole. Manca lo stesso in Geometria e Fondamenti, dove non ci sono ancora risultati mandati.",
-      "migliora": "Continua così e fallo anche in Geometria: a fine lezione premi \"Copia i miei risultati\" e incollali al tutor."
+      "perche": "Grande passo avanti: Analisi 35 esercizi mandati al tutor, 0 lasciati; Geometria capitolo 1 mandato con 8 esercizi su 9 (lasciato il 3, vettori dipendenti). Manca Fondamenti. Nei risultati di Geometria gli esercizi risultano solo \"fatto\": scrivi anche se erano giusti.",
+      "migliora": "Continua così. In Geometria fai anche l'esercizio 3 (vettori dipendenti) e manda i risultati segnando giusto o sbagliato."
     },
     {
       "id": "ripasso",
@@ -72,12 +72,12 @@
       "voto": 1,
       "prima": 1,
       "fonte": "misurato",
-      "perche": "0 errori ricorrenti risolti su 11 (6 in Analisi, 5 in Geometria). Le radici n-esime di somme sono già tornate 4 volte e la serie geometrica 3 volte. La scheda errori della domenica non è stata ancora fatta.",
+      "perche": "0 errori ricorrenti risolti su 11 (6 in Analisi, 5 sui numeri complessi in Geometria). Le radici n-esime di somme sono già tornate 4 volte e la serie geometrica 3 volte. La scheda errori della domenica non è stata ancora fatta.",
       "migliora": "Oggi (domenica): 15 minuti sulla scheda errori di Analisi, prima radici n-esime di somme e serie geometrica. Un errore conta come risolto quando non lo rifai per 2 sessioni."
     }
   ],
   "punti_forza": [
-    "Chiudi gli esercizi: in Analisi 35 tentati e 35 mandati al tutor.",
+    "Chiudi gli esercizi: Analisi 35 su 35 mandati al tutor, Geometria capitolo 1 mandato tutto.",
     "Ritmo alto quando parti: sei capitoli di Analisi in tre giorni.",
     "Dici chiaro quando non capisci (Geometria 28/11) e noti quando manca un pezzo (i 5 assiomi): così il metodo si adatta a te.",
     "Chiedi il perché delle formule e vuoi tutti i passaggi: è il modo giusto di studiare matematica."
@@ -110,7 +110,7 @@
     {
       "data": "2026-11-29",
       "voti": {
-        "costanza": 2,
+        "costanza": 3,
         "velocita": 3,
         "comprensione": 3,
         "concentrazione": 3,
