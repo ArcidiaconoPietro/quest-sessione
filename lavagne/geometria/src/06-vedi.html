@@ -1,0 +1,255 @@
+<script>
+/* ===================== LABORATORIO VISIVO "PRIMA GUARDA" =====================
+   Lav.vedi(boxId, [sceneId, ...]) monta un laboratorio con scelta della scena.
+   Motore 3D fatto a mano su canvas: si gira trascinando, frecce, rette, piani. */
+(function(){
+  const { css } = Lav;
+  const L = 3.2;                      // mezzo lato del cubo visibile
+  const fmt = x => { const r = Math.round(x*100)/100; return (Object.is(r,-0)?0:r).toString().replace('-','−').replace('.',','); };
+  const vec = a => '(' + a.map(fmt).join(', ') + ')';
+  const add = (a,b) => a.map((x,i)=>x+b[i]);
+  const mul = (k,a) => a.map(x=>k*x);
+  const dot = (a,b) => a.reduce((s,x,i)=>s+x*b[i],0);
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const norm = a => Math.sqrt(dot(a,a));
+  const det3 = (a,b,c) => dot(a, cross(b,c));
+  function rank(cols){ // cols: vettori; rango in virgola mobile + colonne pivot
+    const n = cols[0].length, m = cols.length, A = []; for (let i=0;i<n;i++) A.push(cols.map(c=>c[i]));
+    let r = 0; const piv = [];
+    for (let j=0;j<m && r<n;j++){ let p=-1, best=1e-9; for (let i=r;i<n;i++) if (Math.abs(A[i][j])>best){best=Math.abs(A[i][j]);p=i;}
+      if (p<0) continue; [A[r],A[p]]=[A[p],A[r]]; for (let i=0;i<n;i++) if (i!==r){ const f=A[i][j]/A[r][j]; for (let k=0;k<m;k++) A[i][k]-=f*A[r][k]; } piv.push(j); r++; }
+    return { r, piv };
+  }
+
+  /* ---------- vista 3D ---------- */
+  function View(cv, dim){
+    const ctx = cv.getContext('2d');
+    const V = { yaw: -0.6, pitch: 0.42, dim, spin: false };
+    let W=0, H=0, s=1, cx=0, cy=0;
+    V.resize = () => { const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio||1, 2);
+      W = r.width; H = r.height; cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+      s = Math.min(W, H) / (2*L) * (V.dim===3 ? 0.62 : 0.95); cx = W/2; cy = H/2; };
+    V.P = p => { // proietta un punto
+      if (V.dim===2) return { x: cx + s*p[0], y: cy - s*p[1], d: 0 };
+      const [x,y,z] = p, ca=Math.cos(V.yaw), sa=Math.sin(V.yaw), cb=Math.cos(V.pitch), sb=Math.sin(V.pitch);
+      const x1 = x*ca - y*sa, y1 = x*sa + y*ca;
+      const y2 = y1*cb - z*sb, z2 = y1*sb + z*cb;
+      return { x: cx + s*x1, y: cy - s*z2, d: y2 };
+    };
+    V.clear = () => { ctx.clearRect(0,0,W,H); };
+    V.line = (a,b,col,w=2,dash) => { const A=V.P(a), B=V.P(b); ctx.save(); ctx.strokeStyle=col; ctx.lineWidth=w; if (dash) ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke(); ctx.restore(); };
+    V.arrow = (a,b,col,label,w=3) => {
+      const A=V.P(a), B=V.P(b), dx=B.x-A.x, dy=B.y-A.y, len=Math.hypot(dx,dy);
+      ctx.save(); ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=w; ctx.lineCap='round';
+      if (len>2){ const ux=dx/len, uy=dy/len, h=Math.min(13, len*0.45);
+        ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x-ux*h*0.8,B.y-uy*h*0.8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(B.x,B.y); ctx.lineTo(B.x-ux*h-uy*h*0.5, B.y-uy*h+ux*h*0.5); ctx.lineTo(B.x-ux*h+uy*h*0.5, B.y-uy*h-ux*h*0.5); ctx.closePath(); ctx.fill(); }
+      if (label) V.text(b, label, col, 8, -8);
+      ctx.restore();
+    };
+    V.dot = (p,col,r=5,label) => { const A=V.P(p); ctx.save(); ctx.fillStyle=col; ctx.beginPath(); ctx.arc(A.x,A.y,r,0,7); ctx.fill(); ctx.restore(); if (label) V.text(p,label,col,8,-8); };
+    V.ring = (p,col,r=8) => { const A=V.P(p); ctx.save(); ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(A.x,A.y,r,0,7); ctx.stroke(); ctx.restore(); };
+    V.text = (p,t,col,dx=0,dy=0) => { const A=V.P(p); ctx.save(); ctx.font='600 14px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.fillStyle=col;
+      let x = A.x+dx, y = A.y+dy; const w = ctx.measureText(t).width; x = Math.max(4, Math.min(W-w-4, x)); y = Math.max(14, Math.min(H-4, y)); ctx.fillText(t,x,y); ctx.restore(); };
+    V.poly = (pts,col,alpha) => { if (pts.length<3) return; ctx.save(); ctx.globalAlpha=alpha; ctx.fillStyle=col; ctx.beginPath(); pts.forEach((p,i)=>{ const A=V.P(p); i?ctx.lineTo(A.x,A.y):ctx.moveTo(A.x,A.y); }); ctx.closePath(); ctx.fill(); ctx.globalAlpha=Math.min(1,alpha*3); ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.stroke(); ctx.restore(); };
+    V.axes = () => {
+      const g = css('--grid'), m = css('--muted');
+      if (V.dim===2){ for (let i=-3;i<=3;i++){ V.line([i,-L],[i,L],g,1); V.line([-L,i],[L,i],g,1); }
+        V.line([-L,0],[L,0],m,1.5); V.line([0,-L],[0,L],m,1.5); V.text([L,0],'x',m,-14,-6); V.text([0,L],'y',m,6,14); return; }
+      for (let i=-3;i<=3;i++){ V.line([i,-3,0],[i,3,0],g,1); V.line([-3,i,0],[3,i,0],g,1); }
+      V.line([-L,0,0],[L,0,0],m,1.5); V.line([0,-L,0],[0,L,0],m,1.5); V.line([0,0,-L],[0,0,L],m,1.5);
+      V.text([L,0,0],'x',m,4,0); V.text([0,L,0],'y',m,4,0); V.text([0,0,L],'z',m,4,0);
+    };
+    // piano n·p = d dentro il cubo [-L, L]³
+    V.plane = (n,d,col,alpha=0.18) => {
+      const c = [-L,L], E = [], pts = [];
+      for (const a of c) for (const b of c){ E.push([[-L,a,b],[L,a,b]]); E.push([[a,-L,b],[a,L,b]]); E.push([[a,b,-L],[a,b,L]]); }
+      E.forEach(([p,q]) => { const fp = dot(n,p)-d, fq = dot(n,q)-d; if ((fp<=0&&fq>=0)||(fp>=0&&fq<=0)){ if (Math.abs(fp-fq)<1e-12) return; const t = fp/(fp-fq); pts.push(add(p, mul(t, add(q, mul(-1,p))))); } });
+      if (pts.length<3) return;
+      const ctr = mul(1/pts.length, pts.reduce((a,b)=>add(a,b),[0,0,0]));
+      const e1 = Math.abs(n[0])<0.9 ? cross(n,[1,0,0]) : cross(n,[0,1,0]), e2 = cross(n,e1);
+      pts.sort((p,q)=>{ const P=add(p,mul(-1,ctr)), Q=add(q,mul(-1,ctr)); return Math.atan2(dot(P,e2),dot(P,e1)) - Math.atan2(dot(Q,e2),dot(Q,e1)); });
+      V.poly(pts, col, alpha);
+    };
+    // retta {p0 + t·v} tagliata al quadrato/cubo
+    V.fullLine = (v,col,w=2.5,p0) => { p0 = p0 || v.map(()=>0); let lo=-1e9, hi=1e9;
+      v.forEach((vi,i)=>{ if (Math.abs(vi)<1e-9) return; const a=(-L-p0[i])/vi, b=(L-p0[i])/vi; lo=Math.max(lo,Math.min(a,b)); hi=Math.min(hi,Math.max(a,b)); });
+      if (lo<hi) V.line(add(p0,mul(lo,v)), add(p0,mul(hi,v)), col, w); };
+    // drag per girare
+    let drag=null;
+    cv.addEventListener('pointerdown', e => { if (V.dim!==3) return; drag={x:e.clientX,y:e.clientY,yaw:V.yaw,pitch:V.pitch}; cv.setPointerCapture(e.pointerId); V.spin=false; V.onSpin && V.onSpin(); });
+    cv.addEventListener('pointermove', e => { if (!drag) return; V.yaw = drag.yaw + (e.clientX-drag.x)*0.01; V.pitch = Math.max(-1.45, Math.min(1.45, drag.pitch + (e.clientY-drag.y)*0.01)); V.redraw(); });
+    cv.addEventListener('pointerup', () => drag=null); cv.addEventListener('pointercancel', () => drag=null);
+    return V;
+  }
+
+  /* ---------- le scene ---------- */
+  const C = () => ({ u: css('--u'), v: css('--v'), w: css('--w'), ok: css('--ok'), bad: css('--bad'), ink: css('--ink'), muted: css('--muted') });
+  const S = {};
+
+  S.vettore = { t:'Un vettore è una freccia (e un punto)', dim:3,
+    look:'Muovi i tre numeri. La freccia parte sempre dall\'origine (0, 0, 0) e arriva nel punto. Le linee tratteggiate mostrano i tre numeri: quanto vai lungo x, lungo y e in su lungo z. Trascina il disegno per girarlo.',
+    ctl:[['x','x',-3,3,.5,2],['y','y',-3,3,.5,1],['z','z',-3,3,.5,2]],
+    draw(V,s,c){ const p=[s.x,s.y,s.z];
+      V.line([s.x,0,0],[s.x,s.y,0],c.muted,1.5,[4,4]); V.line([0,s.y,0],[s.x,s.y,0],c.muted,1.5,[4,4]); V.line([s.x,s.y,0],p,c.muted,1.5,[4,4]);
+      V.dot([s.x,0,0],c.muted,3); V.dot([0,s.y,0],c.muted,3); V.arrow([0,0,0],p,c.u,'v'); V.dot(p,c.u,4);
+      return 'v = '+vec(p)+': '+fmt(s.x)+' lungo x, '+fmt(s.y)+' lungo y, '+fmt(s.z)+' lungo z. È un elemento di R³.'; } };
+
+  S.somma = { t:'Sommare: una freccia in coda all\'altra', dim:2,
+    look:'Muovi il cursore "sposta w": la freccia arancione w viaggia fino alla punta di v. Dove arriva la sua punta c\'è v + w (viola). È la regola del parallelogramma: i numeri si sommano posto per posto.',
+    ctl:[['vx','v, 1° numero',-3,3,.5,2],['vy','v, 2° numero',-3,3,.5,1],['wx','w, 1° numero',-3,3,.5,1],['wy','w, 2° numero',-3,3,.5,2],['k','sposta w',0,1,.05,1]],
+    draw(V,s,c){ const v=[s.vx,s.vy], w=[s.wx,s.wy], st=mul(s.k,v), sum=add(v,w);
+      V.line(v,sum,c.muted,1,[4,4]); V.line(w,sum,c.muted,1,[4,4]);
+      V.arrow([0,0],v,c.u,'v'); V.arrow([0,0],w,c.v,s.k>0.05?'':'w',2); V.arrow(st,add(st,w),c.v,'w');
+      if (s.k>0.97) V.arrow([0,0],sum,c.w,'v + w');
+      return 'v + w = '+vec(v)+' + '+vec(w)+' = ('+fmt(s.vx)+' + '+fmt(s.wx)+', '+fmt(s.vy)+' + '+fmt(s.wy)+') = '+vec(sum); } };
+
+  S.scalare = { t:'Moltiplicare per un numero: allungare, accorciare, ribaltare', dim:2,
+    look:'Muovi λ. Con λ = 2 la freccia è lunga il doppio, con λ = 0,5 la metà, con λ negativo si ribalta. Spunta "lascia la traccia": tutti i λ·v insieme formano una retta per l\'origine. Quella retta è Span(v).',
+    ctl:[['vx','v, 1° numero',-3,3,.5,1],['vy','v, 2° numero',-3,3,.5,1.5],['l','λ',-2.5,2.5,.1,2],['tr','lascia la traccia (Span di v)','check',0]],
+    draw(V,s,c){ const v=[s.vx,s.vy], lv=mul(s.l,v);
+      if (s.tr) V.fullLine(v,c.ok,3);
+      V.arrow([0,0],lv,c.w,'λ·v',4); V.arrow([0,0],v,c.u,'v',2);
+      return 'λ·v = '+fmt(s.l)+'·'+vec(v)+' = ('+fmt(s.l)+'·'+fmt(s.vx)+', '+fmt(s.l)+'·'+fmt(s.vy)+') = '+vec(lv)+(s.l<0?' · ribaltata':Math.abs(s.l)>1?' · più lunga':Math.abs(s.l)<1?' · più corta':''); } };
+
+  S.span2 = { t:'Lo Span di due vettori è un piano', dim:3,
+    look:'Muovi λ e μ: il punto viola λ·u + μ·v si sposta, ma resta sempre su una superficie piatta. Spunta "mostra tutto lo Span" per vedere il piano. Poi spunta "v multiplo di u": il piano si schiaccia in una retta, perché v non aggiunge una direzione nuova. Gira il disegno per vederlo bene.',
+    ctl:[['l','λ',-2,2,.1,1.2],['m','μ',-2,2,.1,0.8],['all','mostra tutto lo Span','check',0],['dep','v multiplo di u (v = −0,5·u)','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[2,0,1], v=s.dep?[-1,0,-0.5]:[0,2,1], lu=mul(s.l,u), p=add(lu,mul(s.m,v));
+      if (s.all){ if (s.dep) V.fullLine(u,c.ok,4); else V.plane(cross(u,v),0,c.ok,0.2); }
+      V.line([0,0,0],lu,c.u,1.5,[4,4]); V.line(lu,p,c.v,1.5,[4,4]);
+      V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.dot(p,c.w,6,'λu + μv');
+      return 'λ·u + μ·v = '+fmt(s.l)+'·'+vec(u)+' + '+fmt(s.m)+'·'+vec(v)+' = '+vec(p)+'<br>'+(s.dep?'v è multiplo di u: Span(u, v) è solo una <b>retta</b>, dimensione 1.':'u e v non sono multipli: Span(u, v) è un <b>piano</b> per l\'origine, dimensione 2.'); } };
+
+  S.retta = { t:'Sottospazio o no? La retta y = 2x + c', dim:2,
+    look:'Con c = 0 la retta passa per l\'origine. Prendi due suoi punti P e Q e guarda P + Q: resta sulla retta (verde). Ora metti c = 1: la retta non passa per l\'origine e P + Q esce dalla retta (rosso). Per questo y = 2x + 1 non è un sottospazio.',
+    ctl:[['c','c (quanto è alzata la retta)',-2,2,.5,0],['p','P: x =',-1.5,1.5,.25,0.5],['q','Q: x =',-1.5,1.5,.25,-1]],
+    draw(V,s,c){ const P=[s.p,2*s.p+s.c], Q=[s.q,2*s.q+s.c], R=add(P,Q), on=Math.abs(R[1]-(2*R[0]+s.c))<1e-9;
+      V.fullLine([1,2],c.ok,3,[0,s.c]);
+      V.dot([0,0],Math.abs(s.c)<1e-9?c.ok:c.bad,5,'0');
+      V.arrow([0,0],P,c.u,'P'); V.arrow([0,0],Q,c.v,'Q'); V.arrow([0,0],R,on?c.ok:c.bad,'P + Q'); if (!on) V.ring(R,c.bad,10);
+      return 'P = '+vec(P)+', Q = '+vec(Q)+', P + Q = '+vec(R)+'<br>Sulla retta serve y = 2x + c: '+fmt(R[1])+' '+(on?'=':'≠')+' 2·'+fmt(R[0])+' + '+fmt(s.c)+' = '+fmt(2*R[0]+s.c)+' → '+(on?'<b>resta sulla retta</b>':'<b>esce dalla retta</b>: non è un sottospazio'); } };
+
+  S.piano = { t:'Un piano dato con una equazione: x + y − z = d', dim:3,
+    look:'Il piano verde sono tutti i punti con x + y − z = d. Con d = 0 passa per l\'origine: P + Q e 2·P restano sul piano. Muovi d: il piano si sposta, l\'origine resta fuori e P + Q esce (rosso). Solo con il termine noto 0 è un sottospazio.',
+    ctl:[['d','d (termine noto)',-2,2,.5,0],['k','multiplo di P: k =',-2,2,.5,2],['spin','fai girare','check',1]],
+    draw(V,s,c){ const d=s.d, P=[1,0,1-d], Q=[0,1,1-d], R=add(P,Q), K=mul(s.k,P), f=p=>p[0]+p[1]-p[2];
+      V.plane([1,1,-1],d,c.ok,0.2);
+      const okR=Math.abs(f(R)-d)<1e-9, okK=Math.abs(f(K)-d)<1e-9;
+      V.dot([0,0,0],Math.abs(d)<1e-9?c.ok:c.bad,5,'0');
+      V.arrow([0,0,0],P,c.u,'P'); V.arrow([0,0,0],Q,c.v,'Q');
+      V.arrow([0,0,0],R,okR?c.ok:c.bad,'P + Q'); V.dot(K,okK?c.ok:c.bad,5,'k·P');
+      return 'P = '+vec(P)+', Q = '+vec(Q)+' stanno sul piano.<br>P + Q = '+vec(R)+': x + y − z = '+fmt(f(R))+(okR?' = d ✓':' ≠ '+fmt(d)+' ✗')+'<br>k·P = '+vec(K)+': x + y − z = '+fmt(f(K))+(okK?' = d ✓':' ≠ '+fmt(d)+' ✗')+'<br>'+(Math.abs(d)<1e-9?'<b>Sottospazio</b>: con le operazioni non si esce.':'<b>Non è un sottospazio</b>: manca lo 0 e le operazioni fanno uscire.'); } };
+
+  S.span3 = { t:'Tre vettori: tutto lo spazio, oppure solo un piano', dim:3,
+    look:'I puntini sono tante combinazioni a·u + b·v + c·w. Se w è fuori dal piano di u e v, i puntini riempiono una nuvola in tutte le direzioni: Span = R³. Spunta "w nel piano di u e v": i puntini si schiacciano su un piano.',
+    ctl:[['flat','w nel piano di u e v (w = u + v)','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[1.5,0,0], v=[0,1.5,0.5], w=s.flat?add(u,v):[0.3,-0.4,1.6];
+      const ks=[-1,-0.5,0,0.5,1];
+      for (const a of ks) for (const b of ks) for (const k of ks){ const p=add(add(mul(a,u),mul(b,v)),mul(k,w)); V.dot(p,c.w,2.2); }
+      if (s.flat) V.plane(cross(u,v),0,c.ok,0.15);
+      V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.arrow([0,0,0],w,c.ok,'w');
+      const r=rank([u,v,w]).r;
+      return 'u = '+vec(u)+', v = '+vec(v)+', w = '+vec(w)+'<br>rango = '+r+' → Span(u, v, w) '+(r===3?'= <b>tutto R³</b> (dimensione 3)':'= un <b>piano</b> (dimensione 2): w = u + v è di troppo'); } };
+
+  S.indip = { t:'Indipendenti o dipendenti? Il terzo vettore esce dal piano?', dim:3,
+    look:'Il piano verde è Span(u, v). Muovi i numeri di w. Se w esce dal piano (verde) i tre vettori sono indipendenti: tre direzioni diverse. Se w cade nel piano (rosso) sono dipendenti: w si costruisce con u e v. Prova w = (0, 1, 1): cade nel piano, perché è u + v.',
+    ctl:[['wx','w, 1° numero',-2,2,.5,1],['wy','w, 2° numero',-2,2,.5,0],['wz','w, 3° numero',-2,2,.5,0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[1,1,0], v=[-1,0,1], w=[s.wx,s.wy,s.wz], n=cross(u,v), dd=dot(n,w), inside=Math.abs(dd)<1e-9;
+      V.plane(n,0,c.ok,0.18); if (!inside){ const foot=add(w,mul(-dd/dot(n,n),n)); V.line(foot,w,c.muted,1.5,[4,4]); V.dot(foot,c.muted,3); }
+      V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.arrow([0,0,0],w,inside?c.bad:c.ok,'w',4);
+      return 'u = (1, 1, 0), v = (−1, 0, 1), w = '+vec(w)+'<br>'+(norm(w)<1e-9?'w = 0: sempre dipendenti.':inside?'w sta nel piano di u e v: <b>dipendenti</b> (rango 2).':'w esce dal piano: <b>indipendenti</b> (rango 3), sono una base di R³.'); } };
+
+  S.base = { t:'Una base è un reticolo: le coordinate sono "quanti passi"', dim:2,
+    look:'Le linee sottili sono tutti i punti a·b₁ + b·b₂ con a, b interi: un reticolo storto. Muovi il punto P: le sue coordinate nella base sono quanti passi fai lungo b₁ e poi lungo b₂. Se metti b₂ multiplo di b₁ il reticolo si schiaccia: non è più una base.',
+    ctl:[['b1x','b₁, 1°',-2,2,.5,1],['b1y','b₁, 2°',-2,2,.5,1],['b2x','b₂, 1°',-2,2,.5,1],['b2y','b₂, 2°',-2,2,.5,2],['px','P, 1°',-3,3,.5,3],['py','P, 2°',-3,3,.5,5]],
+    draw(V,s,c){ const b1=[s.b1x,s.b1y], b2=[s.b2x,s.b2y], P=[s.px,s.py], D=b1[0]*b2[1]-b1[1]*b2[0];
+      if (Math.abs(D)>1e-9){ for (let k=-8;k<=8;k++){ V.fullLine(b1,c.muted+'55',1,mul(k,b2)); V.fullLine(b2,c.muted+'55',1,mul(k,b1)); }
+        const a=(P[0]*b2[1]-P[1]*b2[0])/D, b=(b1[0]*P[1]-b1[1]*P[0])/D, A=mul(a,b1);
+        V.line([0,0],A,c.u,2,[5,4]); V.line(A,P,c.v,2,[5,4]);
+        V.arrow([0,0],b1,c.u,'b₁',4); V.arrow([0,0],b2,c.v,'b₂',4); V.dot(P,c.w,6,'P');
+        return 'P = '+vec(P)+' = '+fmt(a)+'·b₁ + '+fmt(b)+'·b₂. Coordinate di P nella base: ('+fmt(a)+', '+fmt(b)+').<br>Controllo: '+fmt(a)+'·'+vec(b1)+' + '+fmt(b)+'·'+vec(b2)+' = '+vec(add(mul(a,b1),mul(b,b2))); }
+      V.fullLine(b1.some(x=>x)?b1:b2,c.bad,3); V.arrow([0,0],b1,c.u,'b₁',4); V.arrow([0,0],b2,c.v,'b₂',4); V.dot(P,c.w,6,'P');
+      return 'b₁ e b₂ sono sulla stessa retta (det = '+fmt(b1[0])+'·'+fmt(b2[1])+' − '+fmt(b1[1])+'·'+fmt(b2[0])+' = 0): <b>non sono una base</b>, arrivano solo sulla retta rossa.'; } };
+
+  S.cartpar = { t:'Stesso piano, due descrizioni: equazione e Span', dim:3,
+    look:'Il piano verde è x − 2y + z = 0. Le frecce (2, 1, 0) e (−1, 0, 1) stanno sul piano. Muovi s e t: il punto s·(2, 1, 0) + t·(−1, 0, 1) gira sul piano e l\'equazione dà sempre 0. Equazione e Span descrivono lo stesso insieme.',
+    ctl:[['a','s',-1.5,1.5,.25,1],['b','t',-1.5,1.5,.25,1],['spin','fai girare','check',1]],
+    draw(V,s,c){ const v1=[2,1,0], v2=[-1,0,1], p=add(mul(s.a,v1),mul(s.b,v2));
+      V.plane([1,-2,1],0,c.ok,0.2); V.line([0,0,0],mul(s.a,v1),c.u,1.5,[4,4]); V.line(mul(s.a,v1),p,c.v,1.5,[4,4]);
+      V.arrow([0,0,0],v1,c.u,'(2, 1, 0)'); V.arrow([0,0,0],v2,c.v,'(−1, 0, 1)'); V.dot(p,c.w,6,'punto');
+      return 'punto = '+fmt(s.a)+'·(2, 1, 0) + '+fmt(s.b)+'·(−1, 0, 1) = '+vec(p)+'<br>x − 2y + z = '+fmt(p[0])+' − 2·'+fmt(p[1])+' + '+fmt(p[2])+' = '+fmt(p[0]-2*p[1]+p[2])+' ✓'; } };
+
+  S.dimensione = { t:'Dimensione 0, 1, 2, 3', dim:3,
+    look:'Muovi "dimensione": 0 è solo l\'origine, 1 è una retta per l\'origine (un vettore), 2 è un piano (due vettori indipendenti), 3 è tutto R³ (tre vettori indipendenti). La dimensione è il numero di vettori di una base.',
+    ctl:[['k','dimensione',0,3,1,2],['spin','fai girare','check',1]],
+    draw(V,s,c){ const B=[[1.6,0.4,0],[-0.3,1.5,0.4],[0.2,-0.3,1.6]].slice(0,s.k);
+      if (s.k===1) V.fullLine(B[0],c.ok,4); if (s.k===2) V.plane(cross(B[0],B[1]),0,c.ok,0.22);
+      if (s.k===3){ const ks=[-1,-.5,0,.5,1]; for (const a of ks) for (const b of ks) for (const d of ks) V.dot(add(add(mul(a*1.6,[1,0,0]),mul(b*1.6,[0,1,0])),mul(d*1.6,[0,0,1])),c.ok,2); }
+      V.dot([0,0,0],c.ink,5,'0'); B.forEach((b,i)=>V.arrow([0,0,0],b,[c.u,c.v,c.w][i],'b'+'₁₂₃'[i]));
+      return ['{0}: solo l\'origine, base vuota, <b>dimensione 0</b>.','Retta per l\'origine = Span(b₁): <b>dimensione 1</b>.','Piano per l\'origine = Span(b₁, b₂): <b>dimensione 2</b>.','Tutto R³ = Span(b₁, b₂, b₃): <b>dimensione 3</b>.'][s.k]; } };
+
+  const PRE = [
+    { n:'(1, 0, 1), (2, 0, 2), (0, 1, 1)', v:[[1,0,1],[2,0,2],[0,1,1]] },
+    { n:'(1, 2, 3), (2, 4, 6), (3, 6, 9)', v:[[1,2,3],[2,4,6],[3,6,9]].map(a=>mul(0.45,a)), real:[[1,2,3],[2,4,6],[3,6,9]] },
+    { n:'(1, 0, 0), (0, 1, 0), (1, 1, 1)', v:[[1,0,0],[0,1,0],[1,1,1]] },
+    { n:'(1, 1, 0), (−1, 0, 1), (0, 1, 1)', v:[[1,1,0],[-1,0,1],[0,1,1]] }
+  ];
+  S.rango = { t:'Rango = dimensione dello Span. Quali vettori tenere?', dim:3,
+    look:'Scegli un gruppo di tre vettori. Il verde mostra il loro Span: una retta (rango 1), un piano (rango 2) o tutto lo spazio (rango 3). I vettori segnati con il cerchio rosso sono di troppo: l\'estrazione li toglie e tiene gli altri, che sono una base dello Span.',
+    ctl:[['g','gruppo','select',0,PRE.map(p=>p.n)],['spin','fai girare','check',1]],
+    draw(V,s,c){ const P=PRE[s.g], vs=P.v, real=P.real||vs, R=rank(real), col=[c.u,c.v,c.w];
+      if (R.r===1) V.fullLine(vs[0],c.ok,4); else if (R.r===2){ const a=vs[R.piv[0]], b=vs[R.piv[1]]; V.plane(cross(a,b),0,c.ok,0.2); }
+      else { const ks=[-1,-.5,0,.5,1]; for (const a of ks) for (const b of ks) for (const d of ks) V.dot([a*2.2,b*2.2,d*2.2],c.ok,1.8); }
+      vs.forEach((v,i)=>{ const keep=R.piv.includes(i); V.arrow([0,0,0],v,col[i],'v'+'₁₂₃'[i]+(keep?'':' (di troppo)'),keep?4:2); if (!keep) V.ring(v,c.bad,9); });
+      return 'rango = '+R.r+' → Span = '+['','una retta','un piano','tutto R³'][R.r]+' (dimensione '+R.r+').<br>Base estratta: '+R.piv.map(i=>'v'+'₁₂₃'[i]+' = '+vec(real[i])).join(', ')+'.'; } };
+
+  S.completa = { t:'Completare: aggiungi un vettore fuori dal piano', dim:3,
+    look:'u = (1, 1, 0) e v = (−1, 0, 1) fanno un piano (verde). Per arrivare a una base di R³ serve un terzo vettore fuori da quel piano. Scegli quale aggiungere: e₁, e₂, e₃ escono dal piano; u + v no.',
+    ctl:[['g','aggiungo','select',0,['e₁ = (1, 0, 0)','e₂ = (0, 1, 0)','e₃ = (0, 0, 1)','u + v = (0, 1, 1)']],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[1,1,0], v=[-1,0,1], w=[[1,0,0],[0,1,0],[0,0,1],[0,1,1]][s.g], n=cross(u,v), inside=Math.abs(dot(n,w))<1e-9;
+      V.plane(n,0,c.ok,0.18); V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.arrow([0,0,0],w,inside?c.bad:c.ok,'nuovo',4);
+      return inside?'Il nuovo vettore sta nel piano: è di troppo, <b>non completa</b>.':'Il nuovo vettore esce dal piano: u, v e lui sono <b>una base di R³</b> (rango 3).'; } };
+
+  /* ---------- montaggio ---------- */
+  function vedi(id, list){
+    const box = document.getElementById(id); if (!box) return;
+    box.className = 'vedi';
+    box.innerHTML = '<div class="vtabs" role="tablist"></div><div class="vtitle"></div><p class="vlook"></p><canvas class="tall" aria-label="laboratorio visivo"></canvas><p class="vhint"></p><div class="controls vctl"></div><p class="readout vout"></p>';
+    const tabs = box.querySelector('.vtabs'), cv = box.querySelector('canvas'), ctlBox = box.querySelector('.vctl');
+    let cur = null, st = {}, V = View(cv, 3), raf = 0;
+    const draw = () => { if (!cur) return; V.resize(); V.clear(); V.axes(); const out = cur.draw(V, st, C()); box.querySelector('.vout').innerHTML = out || ''; };
+    V.redraw = draw;
+    const tick = () => { raf = 0; if (st.spin && V.dim===3 && !box.closest('[hidden]')){ V.yaw += 0.006; draw(); raf = requestAnimationFrame(tick); } };
+    const startSpin = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    V.onSpin = () => { if (st.spin){ st.spin = 0; const cb = ctlBox.querySelector('[data-k="spin"]'); if (cb) cb.checked = false; } };
+    function pick(i){
+      const sc = S[list[i]]; cur = sc; st = {}; V.dim = sc.dim; V.yaw = -0.6; V.pitch = 0.42;
+      tabs.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on', j===i));
+      box.querySelector('.vtitle').textContent = (i+1)+'. '+sc.t;
+      box.querySelector('.vlook').innerHTML = '<b>Cosa guardare.</b> '+sc.look;
+      box.querySelector('.vhint').textContent = sc.dim===3 ? 'Trascina il disegno con il dito o il mouse per girarlo.' : '';
+      ctlBox.innerHTML = '';
+      sc.ctl.forEach(([k,lab,a,b,c,d,e]) => {
+        const l = document.createElement('label');
+        if (a==='check'){ st[k]=b; l.innerHTML = '<input type="checkbox" data-k="'+k+'"'+(b?' checked':'')+'> '+lab; }
+        else if (a==='select'){ st[k]=b; l.innerHTML = lab+' <select data-k="'+k+'">'+c.map((o,j)=>'<option value="'+j+'"'+(j===b?' selected':'')+'>'+o+'</option>').join('')+'</select>'; }
+        else { st[k]=d; l.innerHTML = lab+' <input type="range" data-k="'+k+'" min="'+a+'" max="'+b+'" step="'+c+'" value="'+d+'"> <b>'+fmt(d)+'</b>'; }
+        ctlBox.appendChild(l);
+      });
+      ctlBox.querySelectorAll('[data-k]').forEach(el => el.oninput = () => {
+        const k = el.dataset.k; st[k] = el.type==='checkbox' ? (el.checked?1:0) : +el.value;
+        if (el.type==='range') el.nextElementSibling.textContent = fmt(+el.value);
+        draw(); if (k==='spin' && st.spin) startSpin(); });
+      draw(); if (st.spin) startSpin();
+    }
+    list.forEach((k,i) => { const b = document.createElement('button'); b.textContent = (i+1)+'. '+S[k].t.split(':')[0].split('?')[0]; b.onclick = () => pick(i); tabs.appendChild(b); });
+    box.pick = k => { const i = list.indexOf(k); if (i>=0) pick(i); };
+    pick(0);
+    Lav.onDraw(box.closest('.chapter').dataset.ch, () => { draw(); if (st.spin) startSpin(); });
+    // pulsanti "Prima guarda" altrove nel capitolo
+    box.closest('.chapter').querySelectorAll('[data-vedi]').forEach(btn => btn.onclick = () => { box.pick(btn.dataset.vedi); box.scrollIntoView({ behavior:'smooth', block:'start' }); });
+  }
+  Lav.vedi = vedi;
+})();
+</script>
