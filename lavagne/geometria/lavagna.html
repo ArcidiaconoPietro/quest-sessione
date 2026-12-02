@@ -728,7 +728,7 @@ window.Lav = (function(){
         V.line([-L,0],[L,0],m,1.5); V.line([0,-L],[0,L],m,1.5); V.text([L,0],'x',m,-14,-6); V.text([0,L],'y',m,6,14); return; }
       for (let i=-3;i<=3;i++){ V.line([i,-3,0],[i,3,0],g,1); V.line([-3,i,0],[3,i,0],g,1); }
       V.line([-L,0,0],[L,0,0],m,1.5); V.line([0,-L,0],[0,L,0],m,1.5); V.line([0,0,-L],[0,0,L],m,1.5);
-      V.text([L,0,0],'x',m,4,0); V.text([0,L,0],'y',m,4,0); V.text([0,0,L],'z',m,4,0);
+      const lb = V.lab || ['x','y','z']; V.text([L,0,0],lb[0],m,4,0); V.text([0,L,0],lb[1],m,4,0); V.text([0,0,L],lb[2],m,4,0);
     };
     // piano n·p = d dentro il cubo [-L, L]³
     V.plane = (n,d,col,alpha=0.18) => {
@@ -881,6 +881,63 @@ window.Lav = (function(){
       V.plane(n,0,c.ok,0.18); V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.arrow([0,0,0],w,inside?c.bad:c.ok,'nuovo',4);
       return inside?'Il nuovo vettore sta nel piano: è di troppo, <b>non completa</b>.':'Il nuovo vettore esce dal piano: u, v e lui sono <b>una base di R³</b> (rango 3).'; } };
 
+
+  /* ---------- matrici e trasposta ---------- */
+  const mx = rows => Lav.M(rows.map(r=>r.map(fmt)));
+
+  S.matrice = { t:'Che cosa fa una matrice al piano: lo deforma', dim:2,
+    look:'Una matrice 2 × 2 A prende ogni vettore v e lo manda in A·v. Muovi "da prima a dopo": la griglia quadrata si deforma piano piano. La freccia blu e₁ = (1, 0) finisce sulla 1ª colonna di A, la arancione e₂ = (0, 1) sulla 2ª colonna. Il quadratino viola diventa un parallelogramma. Poi spunta "usa ᵗA": la forma cambia, ma l\'area resta la stessa. Questo lo studi bene nel capitolo 4: qui serve solo a vedere.',
+    ctl:[['a','a (in alto a sx)',-2,2,.5,2],['b','b (in alto a dx)',-2,2,.5,1],['c','c (in basso a sx)',-2,2,.5,0],['d','d (in basso a dx)',-2,2,.5,1],['t','da prima (0) a dopo (1)',0,1,.05,1],['tr','usa ᵗA invece di A','check',0]],
+    draw(V,s,c){ const A = s.tr ? [[s.a,s.c],[s.b,s.d]] : [[s.a,s.b],[s.c,s.d]], t=s.t;
+      const Mt = [[1-t+t*A[0][0], t*A[0][1]],[t*A[1][0], 1-t+t*A[1][1]]];
+      const c1=[Mt[0][0],Mt[1][0]], c2=[Mt[0][1],Mt[1][1]], img=p=>add(mul(p[0],c1),mul(p[1],c2));
+      for (let k=-6;k<=6;k++){ if (norm(c2)>1e-9) V.fullLine(c2,c.muted+'66',1,mul(k,c1)); if (norm(c1)>1e-9) V.fullLine(c1,c.muted+'66',1,mul(k,c2)); }
+      V.poly([[0,0],c1,add(c1,c2),c2],c.w,0.22);
+      V.arrow([0,0],c1,c.u,'A·e₁',4); V.arrow([0,0],c2,c.v,'A·e₂',4);
+      const P=[1,1], AP=img(P); V.dot(AP,c.ok,5,'A·(1, 1)');
+      const det = A[0][0]*A[1][1]-A[0][1]*A[1][0];
+      const nome = s.tr?'ᵗA':'A';
+      return nome+' = '+mx(A)+(t<1?' &nbsp; (sei a metà strada: muovi il cursore fino a 1)':'')+'<br>'+nome+'·e₁ = 1ª colonna = '+vec([A[0][0],A[1][0]])+', &nbsp; '+nome+'·e₂ = 2ª colonna = '+vec([A[0][1],A[1][1]])
+        +'<br>'+nome+'·(1, 1) = ('+fmt(A[0][0])+'·1 + '+fmt(A[0][1])+'·1, '+fmt(A[1][0])+'·1 + '+fmt(A[1][1])+'·1) = '+vec([A[0][0]+A[0][1],A[1][0]+A[1][1]])
+        +'<br>Area del parallelogramma = |'+fmt(A[0][0])+'·'+fmt(A[1][1])+' − '+fmt(A[0][1])+'·'+fmt(A[1][0])+'| = '+fmt(Math.abs(det))+(Math.abs(det)<1e-9?': il piano si <b>schiaccia</b> su una retta (o un punto).':'.')+(s.tr?' È la stessa area di A: A e ᵗA deformano in modo diverso, ma ingrandiscono le aree della stessa quantità.':''); } };
+
+  S.specchio = { t:'La trasposta è uno specchio: le simmetriche sono lo specchio', dim:3, view:[1.25,0.18], lab:['a','b','c'],
+    look:'Le matrici sono vettori (lezione 2). Prendo le matrici '+'(a b / c 0)'+': hanno 3 numeri, quindi sono punti dello spazio (a, b, c). La trasposta scambia b e c: il punto A va in ᵗA. Spunta "mostra lo specchio": ᵗA è il riflesso di A in uno specchio verde. Lo specchio sono le matrici con b = c, cioè le <b>simmetriche</b>: un sottospazio (un piano per l\'origine). Le <b>antisimmetriche</b> sono la retta rossa perpendicolare. S = (A + ᵗA)/2 è il punto a metà tra A e il suo riflesso, e sta sullo specchio.',
+    ctl:[['a','a',-2,2,.5,1],['b','b',-2,2,.5,2],['c','c',-2,2,.5,0],['mir','mostra lo specchio (simmetriche)','check',1],['anti','mostra le antisimmetriche','check',0],['sn','mostra S e N','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const A=[s.a,s.b,s.c], T=[s.a,s.c,s.b], Sm=mul(0.5,add(A,T)), N=mul(0.5,add(A,mul(-1,T)));
+      if (s.mir) V.plane([0,1,-1],0,c.ok,0.18);
+      if (s.anti) V.fullLine([0,1,-1],c.bad,3);
+      V.line(A,T,c.muted,1.5,[4,4]);
+      V.arrow([0,0,0],A,c.u,'A',4); V.arrow([0,0,0],T,c.v,'ᵗA',4);
+      if (s.sn){ V.arrow([0,0,0],Sm,c.ok,'S',3); V.arrow([0,0,0],N,c.bad,'N',3); V.line(Sm,A,c.bad,1.5,[2,3]); } else V.dot(Sm,c.ok,4);
+      const sym = Math.abs(s.b-s.c)<1e-9, anti = Math.abs(s.a)<1e-9 && Math.abs(s.b+s.c)<1e-9;
+      return 'A = '+mx([[s.a,s.b],[s.c,0]])+' = punto '+vec(A)+', &nbsp; ᵗA = '+mx([[s.a,s.c],[s.b,0]])+' = punto '+vec(T)
+        +'<br>S = (A + ᵗA)/2 = ('+fmt(s.a)+' + '+fmt(s.a)+', '+fmt(s.b)+' + '+fmt(s.c)+', '+fmt(s.c)+' + '+fmt(s.b)+')/2 = '+vec(Sm)+' (simmetrica, sta sullo specchio)'
+        +'<br>N = (A − ᵗA)/2 = ('+fmt(s.a)+' − '+fmt(s.a)+', '+fmt(s.b)+' − '+fmt(s.c)+', '+fmt(s.c)+' − '+fmt(s.b)+')/2 = '+vec(N)+' (antisimmetrica, sulla retta rossa). S + N = '+vec(add(Sm,N))+' = A.'
+        +'<br>'+(sym&&anti?'A = 0: è sia simmetrica sia antisimmetrica.':sym?'b = c: A è <b>simmetrica</b>, sta sullo specchio e il riflesso è lei stessa (ᵗA = A).':anti?'a = 0 e c = −b: A è <b>antisimmetrica</b>, il riflesso è −A (ᵗA = −A).':'A non sta sullo specchio: ᵗA è un punto diverso.')
+        +'<br><small>Nota: metto 0 in basso a destra solo per poter disegnare, perché 4 numeri non si disegnano. Con 4 numeri è uguale, solo in uno spazio che non vediamo.</small>'; } };
+
+  const RC = [
+    { n:'(1 0 1 / 0 1 1)', A:[[1,0,1],[0,1,1]] },
+    { n:'(1 −1 1 / 2 −2 2)', A:[[1,-1,1],[2,-2,2]] },
+    { n:'(1 −1 0 / 2 1 1)', A:[[1,-1,0],[2,1,1]] }
+  ];
+  S.righecolonne = { t:'Trasposta: le righe diventano colonne, il rango non cambia', dim:3,
+    dimOf: s => s.vista===0 ? 3 : 2,
+    look:'A è 2 × 3. Le sue 2 <b>righe</b> sono vettori con 3 numeri: vivono in R³ (disegno 3D). Le sue 3 <b>colonne</b> sono vettori con 2 numeri: vivono in R² (disegno piatto). La trasposta scambia righe e colonne: le colonne di ᵗA sono le righe di A. Cambia "guardo" e confronta: i vettori stanno in spazi diversi, ma il numero di direzioni indipendenti (il rango) è lo stesso.',
+    ctl:[['g','matrice A','select',0,RC.map(p=>p.n)],['vista','guardo','select',0,['le righe di A = colonne di ᵗA (in R³)','le colonne di A = righe di ᵗA (in R²)']],['spin','fai girare','check',1]],
+    draw(V,s,c){ const A=RC[s.g].A, rows=A, cols=[0,1,2].map(j=>[A[0][j],A[1][j]]), col=[c.u,c.v,c.w];
+      const vs = s.vista===0 ? rows : cols, R = rank(vs);
+      if (s.vista===0){ if (R.r===1) V.fullLine(vs[0],c.ok,4); else V.plane(cross(vs[0],vs[1]),0,c.ok,0.2); }
+      else { if (R.r===1) V.fullLine(vs.find(v=>norm(v)>1e-9),c.ok,4); else V.poly([[-L,-L],[L,-L],[L,L],[-L,L]],c.ok,0.1); }
+      vs.forEach((v,i)=>V.arrow(v.map(()=>0),v,col[i],(s.vista===0?'riga ':'col. ')+(i+1),3));
+      const T=[[A[0][0],A[1][0]],[A[0][1],A[1][1]],[A[0][2],A[1][2]]];
+      return 'A = '+mx(A)+', &nbsp; ᵗA = '+mx(T)
+        +'<br>'+(s.vista===0?'Righe di A: '+vec(rows[0])+' e '+vec(rows[1])+'. Span = '+(R.r===1?'una retta in R³':'un piano in R³')
+                            :'Colonne di A: '+cols.map(vec).join(', ')+'. Span = '+(R.r===1?'una retta in R²':'tutto R²'))
+        +' → <b>rango '+R.r+'</b>.'+(R.r===1?' La 2ª riga è 2 volte la 1ª.':'')
+        +'<br>Nell\'altra vista trovi lo stesso rango: rk(A) = rk(ᵗA) = '+R.r+'. <span class="why mem">a memoria</span> il perché è lungo (capitolo 2).'; } };
+
   /* ---------- montaggio ---------- */
   function vedi(id, list){
     const box = document.getElementById(id); if (!box) return;
@@ -888,13 +945,13 @@ window.Lav = (function(){
     box.innerHTML = '<div class="vtabs" role="tablist"></div><div class="vtitle"></div><p class="vlook"></p><canvas class="tall" aria-label="laboratorio visivo"></canvas><p class="vhint"></p><div class="controls vctl"></div><p class="readout vout"></p>';
     const tabs = box.querySelector('.vtabs'), cv = box.querySelector('canvas'), ctlBox = box.querySelector('.vctl');
     let cur = null, st = {}, V = View(cv, 3), raf = 0;
-    const draw = () => { if (!cur) return; V.resize(); V.clear(); V.axes(); const out = cur.draw(V, st, C()); box.querySelector('.vout').innerHTML = out || ''; };
+    const draw = () => { if (!cur) return; if (cur.dimOf){ V.dim = cur.dimOf(st); box.querySelector('.vhint').textContent = V.dim===3 ? 'Trascina il disegno con il dito o il mouse per girarlo.' : ''; } V.resize(); V.clear(); V.axes(); const out = cur.draw(V, st, C()); box.querySelector('.vout').innerHTML = out || ''; };
     V.redraw = draw;
     const tick = () => { raf = 0; if (st.spin && V.dim===3 && !box.closest('[hidden]')){ V.yaw += 0.006; draw(); raf = requestAnimationFrame(tick); } };
     const startSpin = () => { if (!raf) raf = requestAnimationFrame(tick); };
     V.onSpin = () => { if (st.spin){ st.spin = 0; const cb = ctlBox.querySelector('[data-k="spin"]'); if (cb) cb.checked = false; } };
     function pick(i){
-      const sc = S[list[i]]; cur = sc; st = {}; V.dim = sc.dim; V.yaw = -0.6; V.pitch = 0.42;
+      const sc = S[list[i]]; cur = sc; st = {}; V.dim = sc.dim; V.lab = sc.lab || null; V.yaw = sc.view ? sc.view[0] : -0.6; V.pitch = sc.view ? sc.view[1] : 0.42;
       tabs.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on', j===i));
       box.querySelector('.vtitle').textContent = (i+1)+'. '+sc.t;
       box.querySelector('.vlook').innerHTML = '<b>Cosa guardare.</b> '+sc.look;
@@ -983,7 +1040,7 @@ window.Lav = (function(){
     <section class="board">
       <div class="eyebrow">Lezione 5 di 6 · libro pp. 56-57 e 73-74</div>
       <h2>Trasposta e matrici speciali</h2>
-      <div class="known"><b>Cosa ti serve sapere già</b><p>le matrici del 13/11 e il test del sottospazio (lezione 3).</p></div>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le matrici del 13/11 e il test del sottospazio (lezione 3).</p><div class="vbtns"><button data-vedi="matrice">Prima guarda: cosa fa una matrice al piano</button><button data-vedi="specchio">Prima guarda: la trasposta come specchio</button><button data-vedi="righecolonne">Prima guarda: righe e colonne</button></div></div>
       <div id="lesson-spazi-5"></div>
       <p class="book">Dopo questa lezione leggi sul libro le pp. 56-57 e 73-74.</p>
     </section>
@@ -1227,7 +1284,7 @@ window.Lav = (function(){
 })();
 </script>
 <script>
-Lav.vedi('vedi-spazi', ['vettore','somma','scalare','span2','retta','piano','span3','indip','base']);
+Lav.vedi('vedi-spazi', ['vettore','somma','scalare','span2','retta','piano','span3','indip','base','matrice','specchio','righecolonne']);
 /* Capitolo 1 spiegato da zero: 6 lezioni lente, nell'ordine del libro (pp. 43-64, 73-74). */
 (function(){ const { M } = Lav;
 
