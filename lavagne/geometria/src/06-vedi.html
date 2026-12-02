@@ -268,6 +268,74 @@
         +' → <b>rango '+R.r+'</b>.'+(R.r===1?' La 2ª riga è 2 volte la 1ª.':'')
         +'<br>Nell\'altra vista trovi lo stesso rango: rk(A) = rk(ᵗA) = '+R.r+'. <span class="why mem">a memoria</span> il perché è lungo (capitolo 2).'; } };
 
+
+  /* ---------- capitolo 3: somma, intersezione, somma diretta ---------- */
+  const SUB = { // sottospazi di R³: piano (normale n) o retta (direzione d)
+    P1:{k:'p', n:[1,1,1], nome:'U = {x + y + z = 0}'}, P2:{k:'p', n:[1,-1,0], nome:'W = {x − y = 0}'},
+    L111:{k:'l', d:[1,1,1], nome:'W = Span((1, 1, 1))'}, Z:{k:'p', n:[0,0,1], nome:'{z = 0}'},
+    L110:{k:'l', d:[1,1,0], nome:'W = Span((1, 1, 0))'}, E1:{k:'l', d:[1,0,0], nome:'U = Span((1, 0, 0))'}, E2:{k:'l', d:[0,1,0], nome:'W = Span((0, 1, 0))'} };
+  const PAIRS = [
+    { n:'U = {x + y + z = 0}, W = {x − y = 0}', U:SUB.P1, W:SUB.P2 },
+    { n:'U = {x + y + z = 0}, W = Span((1, 1, 1))', U:SUB.P1, W:SUB.L111 },
+    { n:'U = {z = 0}, W = Span((1, 1, 0))', U:{...SUB.Z, nome:'U = {z = 0}'}, W:SUB.L110 },
+    { n:'U = Span((1, 0, 0)), W = Span((0, 1, 0))', U:SUB.E1, W:SUB.E2 },
+    { n:'U = {z = 0}, W = {z = 0} (lo stesso piano)', U:{...SUB.Z, nome:'U = {z = 0}'}, W:{...SUB.Z, nome:'W = {z = 0}'} }
+  ];
+  const par = (a,b) => norm(cross(a,b))<1e-9;
+  function meet(U,W){ // intersezione: {dim, d (retta), n (piano)}
+    if (U.k==='p' && W.k==='p') return par(U.n,W.n) ? {dim:2, n:U.n} : {dim:1, d:cross(U.n,W.n)};
+    if (U.k==='l' && W.k==='l') return par(U.d,W.d) ? {dim:1, d:U.d} : {dim:0};
+    const P = U.k==='p'?U:W, Lr = U.k==='p'?W:U; return Math.abs(dot(P.n,Lr.d))<1e-9 ? {dim:1, d:Lr.d} : {dim:0};
+  }
+  const dimOfSub = X => X.k==='p' ? 2 : 1;
+  function drawSub(V,X,col,a){ if (X.k==='p') V.plane(X.n,0,col,a); else V.fullLine(X.d,col,3.5); }
+
+  S.interseca = { t:'Due sottospazi: dove si toccano (∩) e cosa generano (+)', dim:3,
+    look:'U è blu, W è arancione. Scegli una coppia. Spunta "mostra U ∩ W": in rosso i vettori che stanno in <b>tutti e due</b>. Spunta "mostra U + W": in viola tutto quello che ottieni sommando un vettore di U e uno di W. Sotto c\'è il conto delle 4 dimensioni con la formula di Grassmann. La prima coppia è il problema di inizio capitolo.',
+    ctl:[['g','coppia','select',0,PAIRS.map(p=>p.n)],['int','mostra U ∩ W','check',1],['sum','mostra U + W','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const P=PAIRS[s.g], I=meet(P.U,P.W), dU=dimOfSub(P.U), dW=dimOfSub(P.W), dS=dU+dW-I.dim;
+      if (s.sum){ if (dS===3){ const ks=[-1,-.5,0,.5,1]; for (const a of ks) for (const b of ks) for (const d of ks) V.dot([a*2.2,b*2.2,d*2.2],c.w,1.8); }
+        else if (dS===2){ const n = P.U.k==='p'?P.U.n:P.W.k==='p'?P.W.n:cross(P.U.d,P.W.d); V.plane(n,0,c.w,0.14); } }
+      drawSub(V,P.U,c.u,0.16); drawSub(V,P.W,c.v,0.16);
+      if (s.int){ if (I.dim===0) V.dot([0,0,0],c.bad,7,'U ∩ W = {0}'); else if (I.dim===1){ V.fullLine(I.d,c.bad,5); } else V.plane(I.n,0,c.bad,0.1); }
+      const nomeI = I.dim===0?'solo {0}':I.dim===1?'una retta, Span('+vec((d=>{ const nz=d.filter(x=>Math.abs(x)>1e-9), m=Math.min(...nz.map(Math.abs))*Math.sign(nz[0]); return d.map(x=>x/m); })(I.d))+')':'tutto il piano';
+      return P.U.nome+' (dim '+dU+'), &nbsp; '+P.W.nome+' (dim '+dW+')'
+        +'<br>U ∩ W = '+nomeI+' → dim(U ∩ W) = '+I.dim
+        +'<br>Grassmann: dim(U + W) = '+dU+' + '+dW+' − '+I.dim+' = <b>'+dS+'</b> → U + W = '+['','una retta','un piano','tutto R³'][dS]
+        +'<br>'+(I.dim===0?'U ∩ W = {0}: la somma è <b>diretta</b>, si scrive U ⊕ W.':'U ∩ W ≠ {0}: la somma <b>non</b> è diretta.'); } };
+
+  const SP = [
+    { n:'due rette diverse', u:[2,0.4,0], w:[0.3,1.8,0.9] },
+    { n:'due rette uguali (w = −0,8·u)', u:[2,0.4,0], w:[-1.6,-0.32,0] }
+  ];
+  S.sommasp = { t:'U + W: sommo un vettore di U e uno di W', dim:3,
+    look:'U = Span(u) è la retta blu, W = Span(w) la retta arancione. Muovi a e b: il punto viola a·u + b·w è una somma "un pezzo da U più un pezzo da W". Guarda: quasi sempre <b>non</b> sta né su U né su W (per questo U ∪ W non è un sottospazio). Spunta "mostra tutte le somme": riempiono un piano, che è U + W. Con due rette uguali la somma resta la retta.',
+    ctl:[['g','caso','select',0,SP.map(p=>p.n)],['a','a (pezzo di U)',-1.5,1.5,.25,1],['b','b (pezzo di W)',-1.5,1.5,.25,1],['all','mostra tutte le somme (U + W)','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const {u,w}=SP[s.g], A=mul(s.a,u), B=mul(s.b,w), p=add(A,B), same=par(u,w);
+      if (s.all){ if (same) V.fullLine(u,c.w,6); else V.plane(cross(u,w),0,c.w,0.18); }
+      V.fullLine(u,c.u,2.5); V.fullLine(w,c.v,2.5);
+      V.arrow([0,0,0],A,c.u,'a·u',3); V.line(A,p,c.v,2,[5,4]); V.arrow([0,0,0],B,c.v,'b·w',3); V.line(B,p,c.u,2,[5,4]);
+      V.dot(p,c.w,6,'a·u + b·w');
+      const onU=par(p,u)||norm(p)<1e-9, onW=par(p,w)||norm(p)<1e-9;
+      return 'a·u + b·w = '+fmt(s.a)+'·'+vec(u)+' + '+fmt(s.b)+'·'+vec(w)+' = '+vec(A)+' + '+vec(B)+' = '+vec(p)
+        +'<br>'+(same?'u e w sono sulla stessa retta: U + W = U = W, <b>dimensione 1</b>.'
+          :(onU||onW?'Questa somma sta su '+(onU&&onW?'tutte e due le rette (è lo 0)':onU?'U':'W')+'.':'Questa somma <b>non sta né su U né su W</b>: sta in U + W ma non in U ∪ W.')+' Tutte le somme insieme sono il piano Span(u, w): <b>dim(U + W) = 2</b>.'); } };
+
+  S.diretta = { t:'Somma diretta: ogni v si spezza in un solo modo', dim:2,
+    look:'U = Span(u) (blu) e W = Span(w) (arancione) sono due rette per l\'origine. Il vettore viola v si spezza in un pezzo su U e un pezzo su W: segui le linee tratteggiate (un parallelogramma). Sotto c\'è il sistema che trova i due numeri a e b. Se metti w sulla stessa retta di u, v non si spezza più (o si spezza in infiniti modi): la somma non è diretta.',
+    ctl:[['ux','u, 1°',-2,2,.5,2],['uy','u, 2°',-2,2,.5,1],['wx','w, 1°',-2,2,.5,-1],['wy','w, 2°',-2,2,.5,1],['vx','v, 1°',-3,3,.5,1],['vy','v, 2°',-3,3,.5,2]],
+    draw(V,s,c){ const u=[s.ux,s.uy], w=[s.wx,s.wy], v=[s.vx,s.vy], D=u[0]*w[1]-u[1]*w[0];
+      if (norm(u)>1e-9) V.fullLine(u,c.u,2.5); if (norm(w)>1e-9) V.fullLine(w,c.v,2.5);
+      if (Math.abs(D)<1e-9){ V.arrow([0,0],v,c.w,'v',4);
+        return 'u e w sono sulla stessa retta (u₁·w₂ − u₂·w₁ = '+fmt(u[0])+'·'+fmt(w[1])+' − '+fmt(u[1])+'·'+fmt(w[0])+' = 0): U ∩ W non è {0}, la somma <b>non è diretta</b> e U + W è solo una retta.'; }
+      const a=(v[0]*w[1]-v[1]*w[0])/D, b=(u[0]*v[1]-u[1]*v[0])/D, A=mul(a,u), B=mul(b,w);
+      V.line(A,v,c.v,1.5,[5,4]); V.line(B,v,c.u,1.5,[5,4]);
+      V.arrow([0,0],A,c.u,'a·u',3); V.arrow([0,0],B,c.v,'b·w',3); V.arrow([0,0],v,c.w,'v',4);
+      return 'Cerco a, b con a·'+vec(u)+' + b·'+vec(w)+' = '+vec(v)+'. Una equazione per ogni posto:'
+        +'<br>1° posto: '+fmt(u[0])+'·a '+(w[0]<0?'− '+fmt(-w[0]):'+ '+fmt(w[0]))+'·b = '+fmt(v[0])+' &nbsp; · &nbsp; 2° posto: '+fmt(u[1])+'·a '+(w[1]<0?'− '+fmt(-w[1]):'+ '+fmt(w[1]))+'·b = '+fmt(v[1])
+        +'<br>Soluzione: <b>a = '+fmt(a)+', b = '+fmt(b)+'</b> (una sola). Pezzo in U: '+vec(A)+', pezzo in W: '+vec(B)+'. Controllo: '+vec(A)+' + '+vec(B)+' = '+vec(add(A,B))
+        +'<br>U ∩ W = {0} e U + W = R²: <b>R² = U ⊕ W</b>.'; } };
+
   /* ---------- montaggio ---------- */
   function vedi(id, list){
     const box = document.getElementById(id); if (!box) return;

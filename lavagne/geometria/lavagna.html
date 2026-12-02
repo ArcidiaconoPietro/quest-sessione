@@ -938,6 +938,74 @@ window.Lav = (function(){
         +' → <b>rango '+R.r+'</b>.'+(R.r===1?' La 2ª riga è 2 volte la 1ª.':'')
         +'<br>Nell\'altra vista trovi lo stesso rango: rk(A) = rk(ᵗA) = '+R.r+'. <span class="why mem">a memoria</span> il perché è lungo (capitolo 2).'; } };
 
+
+  /* ---------- capitolo 3: somma, intersezione, somma diretta ---------- */
+  const SUB = { // sottospazi di R³: piano (normale n) o retta (direzione d)
+    P1:{k:'p', n:[1,1,1], nome:'U = {x + y + z = 0}'}, P2:{k:'p', n:[1,-1,0], nome:'W = {x − y = 0}'},
+    L111:{k:'l', d:[1,1,1], nome:'W = Span((1, 1, 1))'}, Z:{k:'p', n:[0,0,1], nome:'{z = 0}'},
+    L110:{k:'l', d:[1,1,0], nome:'W = Span((1, 1, 0))'}, E1:{k:'l', d:[1,0,0], nome:'U = Span((1, 0, 0))'}, E2:{k:'l', d:[0,1,0], nome:'W = Span((0, 1, 0))'} };
+  const PAIRS = [
+    { n:'U = {x + y + z = 0}, W = {x − y = 0}', U:SUB.P1, W:SUB.P2 },
+    { n:'U = {x + y + z = 0}, W = Span((1, 1, 1))', U:SUB.P1, W:SUB.L111 },
+    { n:'U = {z = 0}, W = Span((1, 1, 0))', U:{...SUB.Z, nome:'U = {z = 0}'}, W:SUB.L110 },
+    { n:'U = Span((1, 0, 0)), W = Span((0, 1, 0))', U:SUB.E1, W:SUB.E2 },
+    { n:'U = {z = 0}, W = {z = 0} (lo stesso piano)', U:{...SUB.Z, nome:'U = {z = 0}'}, W:{...SUB.Z, nome:'W = {z = 0}'} }
+  ];
+  const par = (a,b) => norm(cross(a,b))<1e-9;
+  function meet(U,W){ // intersezione: {dim, d (retta), n (piano)}
+    if (U.k==='p' && W.k==='p') return par(U.n,W.n) ? {dim:2, n:U.n} : {dim:1, d:cross(U.n,W.n)};
+    if (U.k==='l' && W.k==='l') return par(U.d,W.d) ? {dim:1, d:U.d} : {dim:0};
+    const P = U.k==='p'?U:W, Lr = U.k==='p'?W:U; return Math.abs(dot(P.n,Lr.d))<1e-9 ? {dim:1, d:Lr.d} : {dim:0};
+  }
+  const dimOfSub = X => X.k==='p' ? 2 : 1;
+  function drawSub(V,X,col,a){ if (X.k==='p') V.plane(X.n,0,col,a); else V.fullLine(X.d,col,3.5); }
+
+  S.interseca = { t:'Due sottospazi: dove si toccano (∩) e cosa generano (+)', dim:3,
+    look:'U è blu, W è arancione. Scegli una coppia. Spunta "mostra U ∩ W": in rosso i vettori che stanno in <b>tutti e due</b>. Spunta "mostra U + W": in viola tutto quello che ottieni sommando un vettore di U e uno di W. Sotto c\'è il conto delle 4 dimensioni con la formula di Grassmann. La prima coppia è il problema di inizio capitolo.',
+    ctl:[['g','coppia','select',0,PAIRS.map(p=>p.n)],['int','mostra U ∩ W','check',1],['sum','mostra U + W','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const P=PAIRS[s.g], I=meet(P.U,P.W), dU=dimOfSub(P.U), dW=dimOfSub(P.W), dS=dU+dW-I.dim;
+      if (s.sum){ if (dS===3){ const ks=[-1,-.5,0,.5,1]; for (const a of ks) for (const b of ks) for (const d of ks) V.dot([a*2.2,b*2.2,d*2.2],c.w,1.8); }
+        else if (dS===2){ const n = P.U.k==='p'?P.U.n:P.W.k==='p'?P.W.n:cross(P.U.d,P.W.d); V.plane(n,0,c.w,0.14); } }
+      drawSub(V,P.U,c.u,0.16); drawSub(V,P.W,c.v,0.16);
+      if (s.int){ if (I.dim===0) V.dot([0,0,0],c.bad,7,'U ∩ W = {0}'); else if (I.dim===1){ V.fullLine(I.d,c.bad,5); } else V.plane(I.n,0,c.bad,0.1); }
+      const nomeI = I.dim===0?'solo {0}':I.dim===1?'una retta, Span('+vec((d=>{ const nz=d.filter(x=>Math.abs(x)>1e-9), m=Math.min(...nz.map(Math.abs))*Math.sign(nz[0]); return d.map(x=>x/m); })(I.d))+')':'tutto il piano';
+      return P.U.nome+' (dim '+dU+'), &nbsp; '+P.W.nome+' (dim '+dW+')'
+        +'<br>U ∩ W = '+nomeI+' → dim(U ∩ W) = '+I.dim
+        +'<br>Grassmann: dim(U + W) = '+dU+' + '+dW+' − '+I.dim+' = <b>'+dS+'</b> → U + W = '+['','una retta','un piano','tutto R³'][dS]
+        +'<br>'+(I.dim===0?'U ∩ W = {0}: la somma è <b>diretta</b>, si scrive U ⊕ W.':'U ∩ W ≠ {0}: la somma <b>non</b> è diretta.'); } };
+
+  const SP = [
+    { n:'due rette diverse', u:[2,0.4,0], w:[0.3,1.8,0.9] },
+    { n:'due rette uguali (w = −0,8·u)', u:[2,0.4,0], w:[-1.6,-0.32,0] }
+  ];
+  S.sommasp = { t:'U + W: sommo un vettore di U e uno di W', dim:3,
+    look:'U = Span(u) è la retta blu, W = Span(w) la retta arancione. Muovi a e b: il punto viola a·u + b·w è una somma "un pezzo da U più un pezzo da W". Guarda: quasi sempre <b>non</b> sta né su U né su W (per questo U ∪ W non è un sottospazio). Spunta "mostra tutte le somme": riempiono un piano, che è U + W. Con due rette uguali la somma resta la retta.',
+    ctl:[['g','caso','select',0,SP.map(p=>p.n)],['a','a (pezzo di U)',-1.5,1.5,.25,1],['b','b (pezzo di W)',-1.5,1.5,.25,1],['all','mostra tutte le somme (U + W)','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const {u,w}=SP[s.g], A=mul(s.a,u), B=mul(s.b,w), p=add(A,B), same=par(u,w);
+      if (s.all){ if (same) V.fullLine(u,c.w,6); else V.plane(cross(u,w),0,c.w,0.18); }
+      V.fullLine(u,c.u,2.5); V.fullLine(w,c.v,2.5);
+      V.arrow([0,0,0],A,c.u,'a·u',3); V.line(A,p,c.v,2,[5,4]); V.arrow([0,0,0],B,c.v,'b·w',3); V.line(B,p,c.u,2,[5,4]);
+      V.dot(p,c.w,6,'a·u + b·w');
+      const onU=par(p,u)||norm(p)<1e-9, onW=par(p,w)||norm(p)<1e-9;
+      return 'a·u + b·w = '+fmt(s.a)+'·'+vec(u)+' + '+fmt(s.b)+'·'+vec(w)+' = '+vec(A)+' + '+vec(B)+' = '+vec(p)
+        +'<br>'+(same?'u e w sono sulla stessa retta: U + W = U = W, <b>dimensione 1</b>.'
+          :(onU||onW?'Questa somma sta su '+(onU&&onW?'tutte e due le rette (è lo 0)':onU?'U':'W')+'.':'Questa somma <b>non sta né su U né su W</b>: sta in U + W ma non in U ∪ W.')+' Tutte le somme insieme sono il piano Span(u, w): <b>dim(U + W) = 2</b>.'); } };
+
+  S.diretta = { t:'Somma diretta: ogni v si spezza in un solo modo', dim:2,
+    look:'U = Span(u) (blu) e W = Span(w) (arancione) sono due rette per l\'origine. Il vettore viola v si spezza in un pezzo su U e un pezzo su W: segui le linee tratteggiate (un parallelogramma). Sotto c\'è il sistema che trova i due numeri a e b. Se metti w sulla stessa retta di u, v non si spezza più (o si spezza in infiniti modi): la somma non è diretta.',
+    ctl:[['ux','u, 1°',-2,2,.5,2],['uy','u, 2°',-2,2,.5,1],['wx','w, 1°',-2,2,.5,-1],['wy','w, 2°',-2,2,.5,1],['vx','v, 1°',-3,3,.5,1],['vy','v, 2°',-3,3,.5,2]],
+    draw(V,s,c){ const u=[s.ux,s.uy], w=[s.wx,s.wy], v=[s.vx,s.vy], D=u[0]*w[1]-u[1]*w[0];
+      if (norm(u)>1e-9) V.fullLine(u,c.u,2.5); if (norm(w)>1e-9) V.fullLine(w,c.v,2.5);
+      if (Math.abs(D)<1e-9){ V.arrow([0,0],v,c.w,'v',4);
+        return 'u e w sono sulla stessa retta (u₁·w₂ − u₂·w₁ = '+fmt(u[0])+'·'+fmt(w[1])+' − '+fmt(u[1])+'·'+fmt(w[0])+' = 0): U ∩ W non è {0}, la somma <b>non è diretta</b> e U + W è solo una retta.'; }
+      const a=(v[0]*w[1]-v[1]*w[0])/D, b=(u[0]*v[1]-u[1]*v[0])/D, A=mul(a,u), B=mul(b,w);
+      V.line(A,v,c.v,1.5,[5,4]); V.line(B,v,c.u,1.5,[5,4]);
+      V.arrow([0,0],A,c.u,'a·u',3); V.arrow([0,0],B,c.v,'b·w',3); V.arrow([0,0],v,c.w,'v',4);
+      return 'Cerco a, b con a·'+vec(u)+' + b·'+vec(w)+' = '+vec(v)+'. Una equazione per ogni posto:'
+        +'<br>1° posto: '+fmt(u[0])+'·a '+(w[0]<0?'− '+fmt(-w[0]):'+ '+fmt(w[0]))+'·b = '+fmt(v[0])+' &nbsp; · &nbsp; 2° posto: '+fmt(u[1])+'·a '+(w[1]<0?'− '+fmt(-w[1]):'+ '+fmt(w[1]))+'·b = '+fmt(v[1])
+        +'<br>Soluzione: <b>a = '+fmt(a)+', b = '+fmt(b)+'</b> (una sola). Pezzo in U: '+vec(A)+', pezzo in W: '+vec(B)+'. Controllo: '+vec(A)+' + '+vec(B)+' = '+vec(add(A,B))
+        +'<br>U ∩ W = {0} e U + W = R²: <b>R² = U ⊕ W</b>.'; } };
+
   /* ---------- montaggio ---------- */
   function vedi(id, list){
     const box = document.getElementById(id); if (!box) return;
@@ -2074,8 +2142,71 @@ Lav.video('rango', 'video-rango', [
     </section>
 
     <section class="board">
+      <div class="eyebrow">Come si usa questo capitolo</div>
+      <h2>Anche questo è tutto nuovo: 6 lezioni lente</h2>
+      <p>Come nei capitoli 1 e 2: un passo alla volta, con un controllo veloce e il pulsante <b>Non ho capito</b>. Prima di ogni lezione guarda la scena del laboratorio (pulsanti <b>Prima guarda</b>). Il problema qui sopra lo sai risolvere alla fine della lezione 4.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Prima guarda, poi studia</div>
+      <h2>Laboratorio visivo: due sottospazi insieme</h2>
+      <p>Qui vedi come due sottospazi si toccano, cosa generano insieme e come si spezza un vettore. Le scene in 3D si girano trascinandole col dito.</p>
+      <div id="vedi-grassmann"></div>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 1 di 6 · libro pp. 57-58</div>
+      <h2>Dove si toccano: l'intersezione</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>i sottospazi (capitolo 1, lezione 3) e il passaggio da equazioni a Span (capitolo 2, lezione 1).</p><div class="vbtns"><button data-vedi="interseca">Prima guarda: due sottospazi che si toccano</button></div></div>
+      <div id="lesson-grassmann-1"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 57-58.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 2 di 6 · libro pp. 58-59</div>
+      <h2>Cosa generano insieme: la somma U + W</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>lo Span (capitolo 1, lezione 4) e il rango come dimensione dello Span (capitolo 2, lezione 3).</p><div class="vbtns"><button data-vedi="sommasp">Prima guarda: sommare un pezzo di U e uno di W</button></div></div>
+      <div id="lesson-grassmann-2"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 58-59.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 3 di 6 · libro pp. 59</div>
+      <h2>Calcolare U ∩ W e U + W in pratica</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le lezioni 1 e 2 di questo capitolo, Gauss con i pivot.</p><div class="vbtns"><button data-vedi="interseca">Prima guarda: ∩ e + insieme</button></div></div>
+      <div id="lesson-grassmann-3"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 59.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 4 di 6 · libro pp. 70-72</div>
+      <h2>La formula di Grassmann</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le lezioni 1-3 e la dimensione (capitolo 2, lezione 2).</p><div class="vbtns"><button data-vedi="interseca">Prima guarda: le 4 dimensioni</button></div></div>
+      <div id="lesson-grassmann-4"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 70-72.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 5 di 6 · libro pp. 59-60 e 72</div>
+      <h2>Somma diretta e supplementari</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>Grassmann (lezione 4) e le simmetriche/antisimmetriche (capitolo 1, lezione 5).</p><div class="vbtns"><button data-vedi="diretta">Prima guarda: spezzare un vettore</button><button data-vedi="interseca">Prima guarda: diretta o no</button></div></div>
+      <div id="lesson-grassmann-5"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 59-60 e 72.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 6 di 6 · libro pp. 64-65</div>
+      <h2>Le coordinate rispetto a una base</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>base e "un solo modo" (capitolo 1, lezione 6) e il sistema per trovare a e b (capitolo 1, lezione 4).</p><div class="vbtns"><button data-vedi="base">Prima guarda: la griglia della base</button><button data-vedi="diretta">Prima guarda: trovare a e b</button></div></div>
+      <div id="lesson-grassmann-6"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 64-65.</p>
+    </section>
+
+    <div class="divider">— Finite le 6 lezioni: ripasso ed esercizi —</div>
+
+    <section class="board">
       <div class="eyebrow">Videolezione</div>
-      <h2>Rifacciamo tutto, un calcolo alla volta</h2>
+      <h2>Ripasso: rifacciamo tutto, un calcolo alla volta</h2>
       <p>Premi <b>Avvia</b>: sulla lavagna compare un calcolo alla volta e la voce lo spiega. Puoi mettere in pausa, tornare indietro o saltare a una scena. Se la voce non parte, il testo sotto la lavagna dice le stesse cose.</p>
       <div id="video-grassmann"></div>
     </section>
@@ -2247,6 +2378,189 @@ Lav.video('rango', 'video-rango', [
     { id:'e8', type:'choice', q:'U ∪ W è un sottospazio quando…', opts:['sempre','solo se uno dei due è contenuto nell\'altro','solo se U ∩ W = {0}'], a:1,
       hint:'Pensa ai due assi di R²: U ∩ W = {0} ma U ∪ W non è un sottospazio.', sol:'Se U ⊆ W allora U ∪ W = W, che è un sottospazio. Altrimenti prendi u ∈ U fuori da W e w ∈ W fuori da U: u + w non sta né in U né in W.' }
   ]);
+})();
+</script>
+<script>
+Lav.vedi('vedi-grassmann', ['sommasp','interseca','diretta','base']);
+/* Capitolo 3 spiegato da zero: 6 lezioni lente, nell'ordine del libro (pp. 57-60, 64-65, 70-73). */
+(function(){ const { M } = Lav;
+
+Lav.lesson('grassmann', 1, 'Dove si toccano: l\'intersezione', [
+  { h:'Due sottospazi nello stesso spazio',
+    t:'<p>Finora hai guardato un sottospazio alla volta. Adesso ne prendi <b>due</b>, U e W, dentro lo stesso spazio V, e ti chiedi: <b>quali vettori stanno in tutti e due?</b></p><p>Esempio in R³: U = {z = 0} è il "pavimento" (i vettori (x, y, 0)). W = {x = 0} è una "parete" (i vettori (0, y, z)).</p><p>Un vettore sta in tutti e due se ha z = 0 <b>e</b> x = 0, cioè è (0, y, 0): sono i vettori sull\'asse y, la riga dove la parete tocca il pavimento.</p>',
+    alt:'Pensa a una stanza: il pavimento e una parete sono due superfici piatte. Si toccano lungo uno spigolo, che è una retta. Quello spigolo è "ciò che hanno in comune".',
+    q:{ type:'choice', text:'(0, 5, 0) sta sia in U = {z = 0} sia in W = {x = 0}?', opts:['Sì: x = 0 e z = 0','No'], a:0 }, ok:'Giusto: ha x = 0 (sta in W) e z = 0 (sta in U).' },
+
+  { h:'La definizione',
+    t:'<p>L\'<b>intersezione</b> di U e W è l\'insieme dei vettori che stanno in U <b>e</b> in W (p. 57):</p><p class="math">U ∩ W = {v ∈ V : v ∈ U e v ∈ W}</p><p>Quando U e W sono scritti con equazioni, la regola è semplice: <b>metti tutte le equazioni insieme</b> in un sistema. Un vettore deve rispettare le regole di U e anche quelle di W.</p>',
+    alt:'Il simbolo ∩ si legge "intersecato" ed è lo stesso degli insiemi del liceo: gli elementi in comune.' },
+
+  { h:'Un esempio con il sistema',
+    t:'<p>U = {x + y + z = 0} e W = {x − y = 0} in R³ (sono due piani). Metto le equazioni insieme:</p><p class="math">x + y + z = 0 &nbsp; e &nbsp; x − y = 0</p><p>Dalla seconda: <b>y = x</b>. La metto nella prima: x + x + z = 0, cioè 2x + z = 0, quindi <b>z = −2x</b>.</p><p>x resta libero. I vettori comuni sono <b>(x, x, −2x)</b>.</p>',
+    q:{ type:'nums', text:'Con x = 1, il vettore (x, x, −2x) è ( ? , ? , ? )', labels:['1°','2°','3°'], a:[1,1,-2] }, ok:'Giusto: (1, 1, −2).' },
+
+  { h:'Scriverla come Span',
+    t:'<p>Raccolgo x: (x, x, −2x) = x·(1, 1, −2). Quindi</p><p class="math">U ∩ W = Span((1, 1, −2))</p><p>È una retta: dim(U ∩ W) = 1. Due piani diversi per l\'origine si toccano in una retta, come pavimento e parete.</p><p>Controllo sempre: (1, 1, −2) in U? 1 + 1 + (−2) = 0 ✓. In W? 1 − 1 = 0 ✓.</p>',
+    alt:'Il controllo finale è importante: metti il vettore trovato in tutte le equazioni. Se viene 0 in tutte, è giusto.',
+    q:{ type:'nums', text:'(2, 2, −4) sta in W = {x − y = 0}? Calcola x − y.', labels:['x − y'], a:0 }, ok:'Giusto: 2 − 2 = 0. È 2·(1, 1, −2), sta nell\'intersezione.' },
+
+  { h:'È sempre un sottospazio',
+    t:'<p>Uso il test del capitolo 1 (lezione 3) su U ∩ W (Prop. 2.2.11):</p><p>① 0 sta in U e in W (sono sottospazi), quindi sta in U ∩ W ✓.</p><p>② Se v e v\' stanno in tutti e due: v + v\' sta in U (U è sottospazio) e sta in W (W è sottospazio), quindi in U ∩ W ✓.</p><p>③ Lo stesso per λ·v ✓.</p><p><span class="why easy">perché: facile</span> ogni regola vale in U e in W, quindi vale anche nella parte comune.</p>',
+    q:{ type:'choice', text:'L\'intersezione di due sottospazi è un sottospazio:', opts:['sempre','solo se sono piani','mai'], a:0 }, ok:'Giusto: sempre.' },
+
+  { h:'Una retta e un piano',
+    t:'<p>Quando uno dei due è scritto come Span, si fa così: prendo il <b>vettore generico</b> di quello con lo Span e lo metto nelle equazioni dell\'altro.</p><p>U = {x + y + z = 0}, W = Span((1, 1, 1)). Il vettore generico di W è t·(1, 1, 1) = (t, t, t). Lo metto nell\'equazione di U:</p><p class="math">t + t + t = 3t = 0 &nbsp; ⇒ &nbsp; t = 0</p><p>L\'unico vettore comune è 0·(1, 1, 1) = (0, 0, 0). Quindi <b>U ∩ W = {0}</b>, dimensione 0: la retta buca il piano solo nell\'origine.</p>',
+    alt:'"Vettore generico" vuol dire scrivere tutti i vettori di W con una lettera: qui (t, t, t). Poi chiedi: per quali t rispetta anche le regole di U?',
+    q:{ type:'nums', text:'U = {x − z = 0}, W = Span((1, 2, 1)). Vettore generico di W: (t, 2t, t). Metti nell\'equazione: x − z = ?', labels:['x − z'], a:0 }, ok:'Giusto: t − t = 0 per ogni t. Allora tutta W sta in U: U ∩ W = W.' },
+
+  { h:'L\'unione invece NON va bene',
+    t:'<p>E i vettori che stanno in <b>almeno uno</b> dei due, cioè U ∪ W? In generale <b>non è un sottospazio</b>.</p><p>Esempio in R²: U = asse x, W = asse y. (1, 0) sta in U, (0, 1) sta in W. Ma la somma (1, 0) + (0, 1) = (1, 1) non sta su nessuno dei due assi: con la somma esci da U ∪ W.</p>',
+    alt:'Se unisci due rette diverse ottieni una "croce". Sommando un vettore di una con uno dell\'altra finisci in mezzo, fuori dalla croce.',
+    q:{ type:'choice', text:'L\'unione dei due assi di R² è un sottospazio?', opts:['Sì','No: (1, 0) + (0, 1) = (1, 1) esce'], a:1 }, ok:'Giusto. Per questo serve un\'altra operazione: la somma U + W (lezione 2).' },
+
+  { h:'Riassunto della lezione 1',
+    t:'<ul><li>U ∩ W = vettori che stanno in tutti e due. È sempre un sottospazio.</li><li>Tutti e due con equazioni: metti le equazioni insieme e risolvi.</li><li>Uno con Span: vettore generico dello Span dentro le equazioni dell\'altro.</li><li>Controlla sempre il risultato in tutte le equazioni.</li><li>U ∪ W di solito <b>non</b> è un sottospazio.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 2, 'Cosa generano insieme: la somma U + W', [
+  { h:'Il più piccolo sottospazio che li contiene',
+    t:'<p>L\'unione non è un sottospazio perché le somme u + w escono. Allora le metto dentro tutte: la <b>somma</b> di U e W è (p. 58)</p><p class="math">U + W = {u + w : u ∈ U, w ∈ W}</p><p>cioè tutti i vettori che ottieni prendendo un pezzo da U e un pezzo da W e sommandoli. È il più piccolo sottospazio che contiene sia U sia W.</p>',
+    alt:'U + W = "tutto quello che puoi costruire se hai a disposizione i vettori di U e i vettori di W".' },
+
+  { h:'Esempio: i due assi',
+    t:'<p>U = asse x = {(a, 0)}, W = asse y = {(0, b)} in R².</p><p class="math">u + w = (a, 0) + (0, b) = (a + 0, 0 + b) = (a, b)</p><p>a e b sono qualsiasi, quindi ottengo <b>ogni</b> vettore di R²: U + W = R². Le due rette insieme generano tutto il piano.</p>',
+    q:{ type:'nums', text:'(3, −2) = u + w con u = (a, 0) su U e w = (0, b) su W. a e b?', labels:['a','b'], a:[3,-2] }, ok:'Giusto: (3, 0) + (0, −2) = (3, −2).' },
+
+  { h:'In pratica: metti insieme i generatori',
+    t:'<p>Se U = Span(u₁, …, u<sub>h</sub>) e W = Span(w₁, …, w<sub>k</sub>), allora (Prop. 2.2.19)</p><p class="math">U + W = Span(u₁, …, u<sub>h</sub>, w₁, …, w<sub>k</sub>)</p><p><span class="why easy">perché: facile</span> un u è una combinazione degli u<sub>i</sub>, un w è una combinazione dei w<sub>j</sub>: sommandoli ottieni una combinazione di tutti.</p><p>Esempio: Span((1, 0, 0)) + Span((0, 1, 0)) = Span((1, 0, 0), (0, 1, 0)) = i vettori (a, b, 0) = il piano {z = 0}.</p>',
+    q:{ type:'choice', text:'Span((1, 0, 0)) + Span((0, 0, 1)) in R³ è:', opts:['il piano {y = 0}','il piano {z = 0}','tutto R³'], a:0 }, ok:'Giusto: a·(1, 0, 0) + c·(0, 0, 1) = (a, 0, c), sempre con y = 0.' },
+
+  { h:'Quanto è grande: il rango',
+    t:'<p>La dimensione di U + W è il <b>rango</b> dei generatori messi insieme (capitolo 2, lezione 3).</p><p>U = Span((1, 2, 0)), W = Span((2, 4, 0), (0, 0, 1)). Generatori insieme: (1, 2, 0), (2, 4, 0), (0, 0, 1).</p><p>Ma (2, 4, 0) = 2·(1, 2, 0): è <b>di troppo</b>. Restano (1, 2, 0) e (0, 0, 1), che non sono multipli. Rango 2: U + W è un piano.</p>',
+    alt:'Mettere insieme i generatori è facile, ma qualcuno può essere costruito con gli altri. Per contare le direzioni vere conti i pivot (o togli quelli di troppo).',
+    q:{ type:'nums', text:'Generatori (1, 0, 1), (0, 1, 1), (1, 1, 2). Quanto vale il rango? (Suggerimento: somma i primi due.)', labels:['rango'], a:2 }, ok:'Giusto: (1, 0, 1) + (0, 1, 1) = (1 + 0, 0 + 1, 1 + 1) = (1, 1, 2). Il terzo è di troppo: rango 2. È l\'esercizio 4 del capitolo 1!' },
+
+  { h:'Attenzione: tanti generatori non vuol dire tanta dimensione',
+    t:'<p>U = Span((1, 1, 0)), W = Span((2, 2, 0)). Ho 2 generatori, ma (2, 2, 0) = 2·(1, 1, 0).</p><p>U e W sono la <b>stessa retta</b>, e U + W è ancora quella retta: dim(U + W) = 1, non 2.</p>',
+    q:{ type:'nums', text:'U = Span((1, −1)), W = Span((−3, 3)) in R². dim(U + W)?', labels:['dim'], a:1 }, ok:'Giusto: (−3, 3) = −3·(1, −1), stessa retta. dim = 1.' },
+
+  { h:'Riassunto della lezione 2',
+    t:'<ul><li>U + W = tutte le somme u + w. È un sottospazio, il più piccolo che contiene U e W.</li><li>U + W = Span(generatori di U e di W insieme).</li><li>dim(U + W) = rango dei generatori messi insieme: togli quelli di troppo.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 3, 'Calcolare U ∩ W e U + W in pratica', [
+  { h:'Dipende da come sono scritti',
+    t:'<p>Un sottospazio può essere scritto con <b>equazioni</b> o come <b>Span</b> (capitolo 2, lezione 1). La regola pratica (p. 59):</p><ul><li><b>U ∩ W</b>: comodo con le <b>equazioni</b> (le metti insieme).</li><li><b>U + W</b>: comodo con gli <b>Span</b> (metti insieme i generatori).</li><li>Se non sono scritti nel modo comodo, prima li <b>trasformi</b>.</li></ul>',
+    alt:'Intersezione = "rispettare tutte le regole" → equazioni. Somma = "usare tutti i mattoni" → generatori.' },
+
+  { h:'∩ con due equazioni',
+    t:'<p>U = {x = 0}, W = {y = 0} in R³. Metto insieme: x = 0 e y = 0. Resta libero solo z.</p><p class="math">U ∩ W = {(0, 0, z)} = Span((0, 0, 1))</p><p>È l\'asse z.</p>',
+    q:{ type:'nums', text:'U = {x = 0}, W = {z = 0} in R³. U ∩ W = Span( ? , ? , ? )', labels:['1°','2°','3°'], a:[0,1,0] }, ok:'Giusto: x = 0 e z = 0 lasciano (0, y, 0) = y·(0, 1, 0).' },
+
+  { h:'+ con due Span: Gauss',
+    t:'<p>U = Span((1, 0, 1)), W = Span((0, 1, 1), (1, 1, 2)). Metto i tre generatori come righe e faccio Gauss:</p><p class="math">'+M([[1,0,1],[0,1,1],[1,1,2]])+'</p><p>R3 ← R3 − R1: (1 − 1, 1 − 0, 2 − 1) = (0, 1, 1). R3 ← R3 − R2: (0 − 0, 1 − 1, 1 − 1) = (0, 0, 0).</p><p class="math">'+M([[1,0,1],[0,1,1],[0,0,0]])+'</p><p>2 pivot: dim(U + W) = 2, e una base di U + W è (1, 0, 1), (0, 1, 1).</p>',
+    alt:'Gauss fa da solo quello che a occhio è difficile: trova i vettori di troppo (diventano righe di zeri) e conta quelli utili (i pivot).',
+    q:{ type:'nums', text:'Righe (1, 2, 0), (0, 1, 1), (1, 3, 1). Dopo R3 ← R3 − R1 e R3 ← R3 − R2, quanti pivot?', labels:['pivot'], a:2 }, ok:'Giusto: R3 − R1 = (0, 1, 1), poi meno R2 = (0, 0, 0). 2 pivot.' },
+
+  { h:'Caso misto: uno con Span, uno con equazioni',
+    t:'<p>Per <b>U ∩ W</b> usi il trucco della lezione 1: vettore generico dello Span dentro le equazioni.</p><p>In R⁴: U = Span((1, 0, 1, 0), (0, 1, 0, 1)), W = {x − z = 0}. Vettore generico di U: a·(1, 0, 1, 0) + b·(0, 1, 0, 1) = (a, b, a, b). Quindi x = a, z = a.</p><p class="math">x − z = a − a = 0 &nbsp; per ogni a, b</p><p>Tutto U sta in W: <b>U ∩ W = U</b>.</p>',
+    q:{ type:'nums', text:'U = Span((1, 2, 0)), W = {x + y − z = 0}. Vettore generico (t, 2t, 0): x + y − z = 3t = 0 dà t = ?', labels:['t'], a:0 }, ok:'Giusto: t + 2t − 0 = 3t = 0, quindi t = 0 e U ∩ W = {0}.' },
+
+  { h:'Se serve U + W ma ho le equazioni',
+    t:'<p>Prima passo da equazioni a Span (capitolo 2, lezione 1), poi metto insieme i generatori.</p><p>U = {z = 0} = {(x, y, 0)} = Span((1, 0, 0), (0, 1, 0)). W = Span((0, 0, 1)).</p><p>U + W = Span((1, 0, 0), (0, 1, 0), (0, 0, 1)) = R³ (3 pivot).</p>',
+    q:{ type:'choice', text:'Per calcolare U + W con U = {x − y = 0}, cosa faccio prima?', opts:['Scrivo U come Span: x = y, quindi (y, y, z) = y·(1, 1, 0) + z·(0, 0, 1)','Metto le equazioni insieme'], a:0 }, ok:'Giusto: per la somma servono i generatori.' },
+
+  { h:'Riassunto della lezione 3',
+    t:'<ul><li>∩: equazioni insieme. Se uno è uno Span: vettore generico nelle equazioni dell\'altro.</li><li>+: generatori insieme, Gauss, dim = numero di pivot.</li><li>Se la forma non è quella comoda, prima trasformala.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 4, 'La formula di Grassmann', [
+  { h:'Contare due volte',
+    t:'<p>Un esempio fuori dalla matematica. 20 studenti seguono Analisi, 15 seguono Geometria, 5 seguono tutte e due. Quanti studenti in tutto?</p><p class="math">20 + 15 = 35, ma i 5 li ho contati due volte: 35 − 5 = 30</p><p>Con i sottospazi è uguale: le "direzioni" che stanno in tutti e due (in U ∩ W) le conto due volte.</p>',
+    q:{ type:'nums', text:'12 fanno calcetto, 8 fanno nuoto, 3 fanno tutti e due. Quanti in tutto?', labels:['totale'], a:17 }, ok:'Giusto: 12 + 8 − 3 = 17.' },
+
+  { h:'La formula',
+    t:'<p><b>Formula di Grassmann</b> (Teorema 2.3.27, p. 70): se U e W sono sottospazi di V (di dimensione finita),</p><p class="math">dim(U + W) = dim U + dim W − dim(U ∩ W)</p><p><span class="why easy">perché: facile l\'idea</span> come per gli studenti: sommi le direzioni di U e di W e togli una volta quelle comuni.</p><p><span class="why mem">a memoria: la formula</span> la dimostrazione vera (pp. 70-71) è lunga.</p>',
+    alt:'Ti servono 3 numeri su 4: dim U, dim W e uno tra dim(U ∩ W) e dim(U + W). Il quarto viene dalla formula.' },
+
+  { h:'Il problema di inizio capitolo, risolto',
+    t:'<p>U = {x + y + z = 0}, W = {x − y = 0} in R³.</p><p>dim U = 3 − 1 = 2 (3 incognite, 1 equazione). dim W = 3 − 1 = 2.</p><p>Nella lezione 1 hai trovato U ∩ W = Span((1, 1, −2)): dim(U ∩ W) = 1.</p><p class="math">dim(U + W) = 2 + 2 − 1 = 3</p><p>Un sottospazio di dimensione 3 dentro R³ è tutto R³: <b>U + W = R³</b>. Senza fare nessun Gauss!</p>',
+    q:{ type:'nums', text:'U = {x + y + z = 0} (dim 2), W = Span((1, 1, 1)) (dim 1), U ∩ W = {0}. dim(U + W) = ?', labels:['dim'], a:3 }, ok:'Giusto: 2 + 1 − 0 = 3, quindi U + W = R³.' },
+
+  { h:'Verifica su un caso che vedi',
+    t:'<p>Pavimento U = {z = 0} e parete W = {x = 0}. dim U = 2, dim W = 2. Si toccano nell\'asse y: dim(U ∩ W) = 1.</p><p class="math">dim(U + W) = 2 + 2 − 1 = 3</p><p>Infatti con i vettori del pavimento e della parete arrivi ovunque: (x, y, z) = (x, y, 0) + (0, 0, z).</p>',
+    q:{ type:'nums', text:'U e W sono la stessa retta in R³. dim U = dim W = dim(U ∩ W) = 1. dim(U + W) = ?', labels:['dim'], a:1 }, ok:'Giusto: 1 + 1 − 1 = 1.' },
+
+  { h:'Il trucco d\'esame: l\'intersezione non può essere solo 0',
+    t:'<p>U e W in R⁵, con dim U = 3 e dim W = 3. Giro la formula:</p><p class="math">dim(U ∩ W) = dim U + dim W − dim(U + W) = 6 − dim(U + W)</p><p>U + W sta dentro R⁵, quindi dim(U + W) ≤ 5. Allora</p><p class="math">dim(U ∩ W) ≥ 6 − 5 = 1</p><p>U e W hanno per forza almeno una retta in comune.</p>',
+    alt:'Due piani (dim 2) in R³: 2 + 2 = 4 è più di 3, quindi devono toccarsi almeno in una retta. In R³ non c\'è "spazio" perché due piani si evitino.',
+    q:{ type:'nums', text:'Due piani U e W per l\'origine in R³. dim(U ∩ W) è almeno…', labels:['almeno'], a:1 }, ok:'Giusto: 2 + 2 − 3 = 1.' },
+
+  { h:'Trovare la dimensione che manca',
+    t:'<p>Esempio: dim U = 2, dim W = 3, dim(U + W) = 4. Allora</p><p class="math">dim(U ∩ W) = 2 + 3 − 4 = 1</p>',
+    q:{ type:'nums', text:'dim U = 3, dim W = 2, dim(U ∩ W) = 0. dim(U + W) = ?', labels:['dim'], a:5 }, ok:'Giusto: 3 + 2 − 0 = 5.' },
+
+  { h:'Riassunto della lezione 4',
+    t:'<ul><li><span class="why mem">a memoria</span> dim(U + W) = dim U + dim W − dim(U ∩ W).</li><li>Con 3 dimensioni trovi la quarta.</li><li>Se dim U + dim W &gt; dim V, allora U ∩ W ≠ {0}.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 5, 'Somma diretta e supplementari', [
+  { h:'Un solo modo o tanti modi',
+    t:'<p>U = asse x, W = asse y in R². (3, −2) = (3, 0) + (0, −2), e non c\'è altro modo: il pezzo su U deve avere y = 0, quello su W deve avere x = 0.</p><p>Ora U = asse x, W = R². (3, −2) = (3, 0) + (0, −2), ma anche = (1, 0) + (2, −2), e = (0, 0) + (3, −2)… <b>infiniti modi</b>.</p><p>La differenza: nel secondo caso U e W hanno in comune tutto l\'asse x, e un pezzo comune lo puoi spostare da una parte all\'altra.</p>',
+    alt:'Se U e W hanno un vettore comune c ≠ 0, puoi togliere c dal pezzo di U e aggiungerlo al pezzo di W: la somma non cambia, ma i pezzi sì.',
+    q:{ type:'choice', text:'Con U = asse x e W = asse y, in quanti modi scrivi (3, −2) = u + w?', opts:['uno solo','infiniti'], a:0 }, ok:'Giusto: u = (3, 0) e w = (0, −2) per forza.' },
+
+  { h:'La definizione',
+    t:'<p>La somma U + W è <b>diretta</b>, e si scrive <b>U ⊕ W</b>, se <b>U ∩ W = {0}</b> (p. 59).</p><p>Questo equivale a (Prop. 2.3.28):</p><ul><li>ogni vettore di U + W si scrive in <b>un solo modo</b> come u + w;</li><li>dim(U + W) = dim U + dim W.</li></ul><p><span class="why easy">perché: facile</span> l\'ultima è Grassmann con dim(U ∩ W) = 0.</p>',
+    q:{ type:'choice', text:'U = {z = 0} e W = {x = 0} in R³. La somma è diretta?', opts:['Sì','No: si toccano nell\'asse y, U ∩ W ≠ {0}'], a:1 }, ok:'Giusto: hanno in comune la retta (0, y, 0).' },
+
+  { h:'Supplementari',
+    t:'<p>Se in più U ⊕ W = V (tutto lo spazio), U e W si dicono <b>supplementari</b>.</p><p>Esempio: U = {x + y + z = 0} e W = Span((1, 1, 1)) in R³. Nella lezione 1: U ∩ W = {0}. Nella lezione 4: dim(U + W) = 2 + 1 = 3. Quindi <b>R³ = U ⊕ W</b>.</p>',
+    q:{ type:'nums', text:'In R⁴, U ⊕ W = R⁴ e dim U = 1. dim W = ?', labels:['dim W'], a:3 }, ok:'Giusto: dim U + dim W = 4, quindi dim W = 4 − 1 = 3.' },
+
+  { h:'Trovare i due pezzi',
+    t:'<p>R³ = U ⊕ W con U = {x + y + z = 0}, W = Span((1, 1, 1)). Spezzo v = (3, 0, 0).</p><p>Il pezzo in W è w = t·(1, 1, 1) = (t, t, t). Il pezzo in U è u = v − w = (3 − t, −t, −t), e deve rispettare x + y + z = 0:</p><p class="math">(3 − t) + (−t) + (−t) = 3 − 3t = 0 &nbsp; ⇒ &nbsp; t = 1</p><p>w = (1, 1, 1), u = (3 − 1, −1, −1) = (2, −1, −1). Controllo: 2 − 1 − 1 = 0 ✓ e (2, −1, −1) + (1, 1, 1) = (3, 0, 0) ✓.</p>',
+    alt:'Scrivo il pezzo di W con una lettera, il pezzo di U è "quello che manca" (v meno il pezzo di W), e impongo che stia in U.',
+    q:{ type:'nums', text:'Stessi U e W. v = (0, 0, 6). u = (−t, −t, 6 − t) deve avere x + y + z = 0. t = ?', labels:['t'], a:2 }, ok:'Giusto: −t − t + 6 − t = 6 − 3t = 0, quindi t = 2. w = (2, 2, 2) e u = (−2, −2, 4).' },
+
+  { h:'Un esempio con le matrici',
+    t:'<p>Nel capitolo 1 (lezione 5) hai visto che ogni matrice quadrata è simmetrica + antisimmetrica: A = (A + <sup>t</sup>A)/2 + (A − <sup>t</sup>A)/2.</p><p>Una matrice sia simmetrica sia antisimmetrica ha <sup>t</sup>A = A e <sup>t</sup>A = −A, quindi A = −A, 2A = 0, A = 0.</p><p>Quindi Simmetriche ∩ Antisimmetriche = {0}, e <b>M(n, n, R) = Simmetriche ⊕ Antisimmetriche</b>: lo specchio della scena "la trasposta è uno specchio" (capitolo 1).</p>',
+    q:{ type:'choice', text:'La scrittura A = S + N (S simmetrica, N antisimmetrica) è:', opts:['unica, perché la somma è diretta','una tra tante'], a:0 }, ok:'Giusto.' },
+
+  { h:'Riassunto della lezione 5',
+    t:'<ul><li>U ⊕ W ⇔ U ∩ W = {0} ⇔ dim(U + W) = dim U + dim W ⇔ un solo modo di spezzare.</li><li>Supplementari: U ⊕ W = V.</li><li>Per spezzare v: pezzo di W con una lettera, pezzo di U = v − (pezzo di W), imponi le equazioni di U.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 6, 'Le coordinate rispetto a una base', [
+  { h:'L\'indirizzo di un vettore',
+    t:'<p>Con una base B = (v₁, …, v<sub>n</sub>) ogni vettore si scrive in <b>un solo modo</b> come v = λ₁·v₁ + … + λ<sub>n</sub>·v<sub>n</sub> (capitolo 1, lezione 6).</p><p>I numeri (λ₁, …, λ<sub>n</sub>) sono le <b>coordinate</b> di v rispetto a B, e si scrivono [v]<sub>B</sub> (p. 64).</p><p>Con la base canonica è facile: (3, 5) = 3·(1, 0) + 5·(0, 1), quindi le coordinate sono proprio (3, 5).</p>',
+    alt:'Le coordinate sono "le istruzioni per arrivare a v": quanti passi lungo il primo vettore della base, quanti lungo il secondo.' },
+
+  { h:'Con un\'altra base: un\'equazione per ogni posto',
+    t:'<p>B = ((1, 1), (1, 2)), v = (3, 5). Cerco λ₁, λ₂ con</p><p class="math">λ₁·(1, 1) + λ₂·(1, 2) = (λ₁ + λ₂, λ₁ + 2λ₂) = (3, 5)</p><p>Due vettori sono uguali se sono uguali <b>posto per posto</b>:</p><p class="math">1° posto: λ₁ + λ₂ = 3 &nbsp; · &nbsp; 2° posto: λ₁ + 2λ₂ = 5</p><p>Tolgo la prima dalla seconda: (λ₁ + 2λ₂) − (λ₁ + λ₂) = 5 − 3, cioè λ₂ = 2. Nella prima: λ₁ + 2 = 3, λ₁ = 1. <b>[v]<sub>B</sub> = (1, 2)</b>.</p><p>Controllo: 1·(1, 1) + 2·(1, 2) = (1 + 2, 1 + 4) = (3, 5) ✓.</p>',
+    alt:'È il passo che ti è venuto difficile nel capitolo 1. Ricetta fissa: ① scrivi λ₁·v₁ + λ₂·v₂ facendo i conti posto per posto; ② metti "= v" posto per posto: ogni posto è un\'equazione; ③ risolvi il sistema (sottrai o sostituisci); ④ controlla.',
+    q:{ type:'nums', text:'B = ((1, 1), (1, 2)), v = (2, 3). Equazioni λ₁ + λ₂ = 2 e λ₁ + 2λ₂ = 3. λ₁ e λ₂?', labels:['λ₁','λ₂'], a:[1,1] }, ok:'Giusto: sottraendo λ₂ = 3 − 2 = 1, poi λ₁ = 2 − 1 = 1. Controllo: (1, 1) + (1, 2) = (2, 3) ✓.' },
+
+  { h:'L\'ordine della base conta',
+    t:'<p>B\' = ((1, 2), (1, 1)): gli stessi vettori, in ordine diverso. Per v = (3, 5): 2·(1, 2) + 1·(1, 1) = (2 + 1, 4 + 1) = (3, 5). Quindi [v]<sub>B\'</sub> = (2, 1), non (1, 2).</p>',
+    q:{ type:'choice', text:'Cambiando l\'ordine dei vettori della base, le coordinate:', opts:['si scambiano di posto','restano uguali'], a:0 }, ok:'Giusto: per questo una base è una lista ordinata.' },
+
+  { h:'Un altro esempio, sommando le equazioni',
+    t:'<p>B = ((1, 1), (1, −1)), v = (5, 1).</p><p class="math">λ₁·(1, 1) + λ₂·(1, −1) = (λ₁ + λ₂, λ₁ − λ₂) = (5, 1)</p><p>Equazioni: λ₁ + λ₂ = 5 e λ₁ − λ₂ = 1. Qui conviene <b>sommarle</b>: 2λ₁ = 6, λ₁ = 3. Poi 3 + λ₂ = 5, λ₂ = 2.</p><p>Controllo: 3·(1, 1) + 2·(1, −1) = (3 + 2, 3 − 2) = (5, 1) ✓.</p>',
+    q:{ type:'nums', text:'Stessa base, v = (4, 2). λ₁ + λ₂ = 4 e λ₁ − λ₂ = 2. λ₁ e λ₂?', labels:['λ₁','λ₂'], a:[3,1] }, ok:'Giusto: sommando 2λ₁ = 6, λ₁ = 3; poi λ₂ = 4 − 3 = 1.' },
+
+  { h:'Anche polinomi e matrici hanno coordinate',
+    t:'<p>In R₂[x] (polinomi di grado ≤ 2) con la base (1, x, x²): p = 3 + 2x + x² = 3·1 + 2·x + 1·x², quindi [p] = (3, 2, 1).</p><p>In M(2, 2) con la base canonica, le coordinate sono i 4 numeri letti riga per riga: '+M([[1,2],[3,4]])+' ha coordinate (1, 2, 3, 4).</p>',
+    q:{ type:'nums', text:'Coordinate di p = 5 − x + 4x² nella base (1, x, x²)', labels:['di 1','di x','di x²'], a:[5,-1,4] }, ok:'Giusto: (5, −1, 4).' },
+
+  { h:'A cosa servono',
+    t:'<p>Le coordinate trasformano qualsiasi spazio in Kⁿ: invece di polinomi o matrici lavori con liste di numeri, e puoi usare Gauss.</p><p>Esempio: 1 + x, 1 − x, 2 sono indipendenti in R₂[x]? Coordinate: (1, 1, 0), (1, −1, 0), (2, 0, 0). Ma (1, 1, 0) + (1, −1, 0) = (2, 0, 0): il terzo è la somma dei primi due. <b>Dipendenti</b>.</p>',
+    q:{ type:'choice', text:'1, x, 1 + x in R₂[x] sono:', opts:['dipendenti: (1, 0, 0) + (0, 1, 0) = (1, 1, 0)','indipendenti'], a:0 }, ok:'Giusto: 1 + x è la somma di 1 e x.' },
+
+  { h:'Riassunto della lezione 6',
+    t:'<ul><li>[v]<sub>B</sub> = i numeri λ con v = λ₁·v₁ + … + λ<sub>n</sub>·v<sub>n</sub>. Sono unici.</li><li>Si trovano con un sistema: un\'equazione per ogni posto del vettore.</li><li>Controlla sempre rifacendo la combinazione.</li><li>L\'ordine della base conta.</li><li>Con le coordinate polinomi e matrici diventano liste di numeri.</li></ul>' }
+]);
+
 })();
 </script>
 <script>
