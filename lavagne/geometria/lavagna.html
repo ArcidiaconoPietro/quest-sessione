@@ -95,6 +95,32 @@ p { margin: 0; }
 .solve ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
 .solve li { overflow-x: auto; }
 .exam { color: var(--muted); font-size: .95rem; }
+/* lezioni lente */
+.lesson { display: flex; flex-direction: column; gap: 12px; }
+.lbar { display: flex; align-items: center; gap: 12px; font-size: .9rem; color: var(--muted); font-weight: 700; }
+.lprog { flex: 1; height: 8px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+.lprog i { display: block; height: 100%; background: var(--ok); border-radius: 99px; transition: width .3s; }
+.lstep.done { opacity: .78; }
+.lstep .lt { display: flex; flex-direction: column; gap: 8px; }
+.lstep .lt p { margin: 0; overflow-x: auto; }
+.lq .math { overflow-x: auto; }
+.lq { background: var(--soft); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.lq > b { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.known { border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 14px; }
+.known > b { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.book { font-size: .95rem; color: var(--muted); }
+.divider { text-align: center; color: var(--muted); font-weight: 700; padding: 8px 0; }
+/* laboratorio visivo "Prima guarda" */
+.vedi { display: flex; flex-direction: column; gap: 10px; }
+.vtabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.vtabs button { flex: none; font-size: .85rem; padding: 6px 10px; white-space: nowrap; }
+.vtabs button.on { background: var(--ink); color: var(--board); border-color: var(--ink); }
+.vtitle { font-weight: 700; font-size: 1.05rem; }
+.vlook { margin: 0; background: var(--soft); border-radius: 10px; padding: 10px 12px; }
+.vhint { margin: 0; font-size: .85rem; color: var(--muted); }
+.vctl select { font: inherit; max-width: 100%; }
+.vbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.vbtns button { font-size: .9rem; }
 details.whybox { border-left: 3px solid var(--ok); padding-left: 12px; }
 details.whybox summary { cursor: pointer; color: var(--ok); font-weight: 700; font-size: .95rem; }
 details.whybox > *:not(summary) { margin-top: 6px; }
@@ -325,6 +351,65 @@ window.Lav = (function(){
       }
       if (/^ok/.test(res[id(i)]||'')){ if (i+1<els.length) els[i+1].hidden=false; else fin.hidden=false; }
     });
+  }
+
+
+  /* ---------- lezione lenta: un passo alla volta, con controllo ---------- */
+  // step: {h, t, alt, q:{type:'choice'|'nums', opts, labels, a}, ok}
+  const lessons = {};        // ch -> [{n, title, steps}]
+  function lesson(ch, n, title, steps){
+    (lessons[ch] = lessons[ch] || []).push({ n, title, steps });
+    const box = $('lesson-'+ch+'-'+n); if (!box) return;
+    const key = 'l-'+ch+'-'+n, st = store.get(key);
+    st.err = st.err || [];
+    const save = () => store.set(key, st);
+    box.className = 'lesson';
+    const bar = document.createElement('div'); bar.className = 'lbar';
+    const list = document.createElement('div'); list.className = 'steps';
+    box.append(bar, list);
+    const els = steps.map((s, i) => {
+      const d = document.createElement('div'); d.className = 'step lstep'; d.hidden = true;
+      let q = '';
+      if (s.q && s.q.type === 'choice') q = '<div class="lq"><b>Controllo veloce</b><div class="math left">'+(s.q.text||'')+'</div><div class="choice">'+s.q.opts.map((o,j)=>'<button data-j="'+j+'">'+o+'</button>').join('')+'</div></div>';
+      else if (s.q) q = '<div class="lq"><b>Controllo veloce</b><div class="math left">'+(s.q.text||'')+'</div><div class="row">'+s.q.labels.map(l=>'<span>'+l+' '+inp(l,'4.5em')+'</span>').join('')+'<button data-c>Controlla</button></div></div>';
+      d.innerHTML = '<h3>Passo '+(i+1)+' di '+steps.length+' · '+s.h+'</h3><div class="lt">'+s.t+'</div>'
+        + (s.alt ? '<div class="note lalt" hidden><b>Detto in un altro modo.</b> '+s.alt+'</div>' : '')
+        + q + '<span class="feedback"></span>'
+        + '<div class="row lnav">'+(s.alt?'<button data-alt>Non ho capito</button>':'')+'<button class="primary" data-go>'+(s.q?'Avanti':'Ho capito, avanti')+'</button></div>';
+      list.appendChild(d); return d;
+    });
+    const fin = document.createElement('div'); fin.className = 'note reveal lfin'; fin.hidden = true;
+    fin.innerHTML = '<b>Lezione finita.</b> Ora leggi sul libro le pagine indicate qui sopra: ci trovi le stesse cose, scritte dal professore. <button data-again>Ricomincia la lezione</button>';
+    list.appendChild(fin);
+    const paint = () => {
+      const at = Math.min(st.at||0, steps.length);
+      els.forEach((d,i) => { d.hidden = i > at; d.classList.toggle('done', i < at); const g = d.querySelector('[data-go]'); g.hidden = i < at; });
+      fin.hidden = at < steps.length;
+      bar.innerHTML = '<span>'+(at >= steps.length ? 'Fatto: '+steps.length+' passi su '+steps.length : 'Passo '+(at+1)+' di '+steps.length)+'</span><span class="lprog"><i style="width:'+Math.round(100*at/steps.length)+'%"></i></span>';
+      nav();
+    };
+    const solved = {};
+    els.forEach((d, i) => {
+      const s = steps[i], fb = d.querySelector('.feedback'), go = d.querySelector('[data-go]');
+      if (s.q) go.disabled = !((st.at||0) > i);
+      const right = () => { solved[i] = true; go.disabled = false; say(fb, true, s.ok || 'Giusto. Premi Avanti.'); };
+      const wrong = () => { if (!st.err.includes(i+1)) { st.err.push(i+1); save(); } say(fb, false, 'Non ancora. '+(s.alt ? 'Premi "Non ho capito": lo spiego in un altro modo.' : 'Rileggi il passo con calma.')); };
+      d.querySelectorAll('[data-j]').forEach(b => b.onclick = () => {
+        d.querySelectorAll('[data-j]').forEach(x=>x.classList.remove('right','wrong'));
+        if (+b.dataset.j === s.q.a) { b.classList.add('right'); right(); } else { b.classList.add('wrong'); wrong(); }
+      });
+      const c = d.querySelector('[data-c]');
+      if (c) c.onclick = () => {
+        const vals = [...d.querySelectorAll('input')].map(x=>num(x.value)), ans = Array.isArray(s.q.a) ? s.q.a : [s.q.a];
+        if (vals.some(isNaN)) { say(fb, false, 'Scrivi un numero in ogni casella (i negativi così: -3).'); return; }
+        vals.every((v,k)=>same(v,ans[k])) ? right() : wrong();
+      };
+      const al = d.querySelector('[data-alt]');
+      if (al) al.onclick = () => { d.querySelector('.lalt').hidden = false; st.alt = st.alt || []; if (!st.alt.includes(i+1)) { st.alt.push(i+1); save(); } };
+      go.onclick = () => { st.at = Math.max(st.at||0, i+1); save(); paint(); const nx = els[i+1] || fin; nx.classList.add('reveal'); };
+    });
+    fin.querySelector('[data-again]').onclick = () => { st.at = 0; save(); paint(); els.forEach(d => { const g = d.querySelector('[data-go]'); if (steps[els.indexOf(d)].q) g.disabled = true; d.querySelector('.feedback').textContent=''; }); box.scrollIntoView({behavior:'smooth', block:'start'}); };
+    paint();
   }
 
   /* ---------- esercizi da solo ---------- */
@@ -564,6 +649,7 @@ window.Lav = (function(){
         const g = store.get('g-'+ch), e = store.get('e-'+ch), lines = ['Lavagna Geometria, capitolo "'+title+'":'];
         const gk = Object.keys(g).filter(k=>/^g\d+$/.test(k)).sort((a,b)=>a.slice(1)-b.slice(1));
         lines.push('Esercizio guidato: '+(gk.length ? gk.map(k=>'passo '+k.slice(1)+' '+(LAB[g[k]]||g[k])).join('; ') : 'non fatto'));
+        (lessons[ch]||[]).forEach(L => { const s = store.get('l-'+ch+'-'+L.n), at = Math.min(s.at||0, L.steps.length); lines.push('Lezione '+L.n+' ('+L.title+'): '+at+' passi su '+L.steps.length+(s.err&&s.err.length ? ', sbagliato al primo colpo il controllo dei passi '+s.err.join(', ') : '')+(s.alt&&s.alt.length ? ', chiesto "non ho capito" ai passi '+s.alt.join(', ') : '')); });
         (exList[ch]||[]).forEach((x,i) => lines.push('Esercizio '+(i+1)+' ('+plain(x.q).slice(0,90)+'): '+(LAB[e[x.id]]||'non fatto')+(e[x.id+'_aiuto']?', aperto aiuto':'')));
         const txt = lines.join('\n'); ta.value = txt; ta.hidden = false;
         const fallback = () => { ta.focus(); ta.select(); say(fb, true, 'Testo selezionato: copialo e incollalo in chat.'); };
@@ -579,29 +665,467 @@ window.Lav = (function(){
       matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>redraw((location.hash||'#indice').slice(1))); } catch(e){}
     show();
   }
-  return { $, css, store, F, it, num, inp, M, V, Board, onDraw, redraw, guided, exercises, lab, transform, video, init };
+  return { $, css, store, F, it, num, inp, M, V, Board, onDraw, redraw, guided, exercises, lesson, lessons, lab, transform, video, init };
+})();
+</script>
+<script>
+/* ===================== LABORATORIO VISIVO "PRIMA GUARDA" =====================
+   Lav.vedi(boxId, [sceneId, ...]) monta un laboratorio con scelta della scena.
+   Motore 3D fatto a mano su canvas: si gira trascinando, frecce, rette, piani. */
+(function(){
+  const { css } = Lav;
+  const L = 3.2;                      // mezzo lato del cubo visibile
+  const fmt = x => { const r = Math.round(x*100)/100; return (Object.is(r,-0)?0:r).toString().replace('-','−').replace('.',','); };
+  const vec = a => '(' + a.map(fmt).join(', ') + ')';
+  const add = (a,b) => a.map((x,i)=>x+b[i]);
+  const mul = (k,a) => a.map(x=>k*x);
+  const dot = (a,b) => a.reduce((s,x,i)=>s+x*b[i],0);
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const norm = a => Math.sqrt(dot(a,a));
+  const det3 = (a,b,c) => dot(a, cross(b,c));
+  function rank(cols){ // cols: vettori; rango in virgola mobile + colonne pivot
+    const n = cols[0].length, m = cols.length, A = []; for (let i=0;i<n;i++) A.push(cols.map(c=>c[i]));
+    let r = 0; const piv = [];
+    for (let j=0;j<m && r<n;j++){ let p=-1, best=1e-9; for (let i=r;i<n;i++) if (Math.abs(A[i][j])>best){best=Math.abs(A[i][j]);p=i;}
+      if (p<0) continue; [A[r],A[p]]=[A[p],A[r]]; for (let i=0;i<n;i++) if (i!==r){ const f=A[i][j]/A[r][j]; for (let k=0;k<m;k++) A[i][k]-=f*A[r][k]; } piv.push(j); r++; }
+    return { r, piv };
+  }
+
+  /* ---------- vista 3D ---------- */
+  function View(cv, dim){
+    const ctx = cv.getContext('2d');
+    const V = { yaw: -0.6, pitch: 0.42, dim, spin: false };
+    let W=0, H=0, s=1, cx=0, cy=0;
+    V.resize = () => { const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio||1, 2);
+      W = r.width; H = r.height; cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+      s = Math.min(W, H) / (2*L) * (V.dim===3 ? 0.62 : 0.95); cx = W/2; cy = H/2; };
+    V.P = p => { // proietta un punto
+      if (V.dim===2) return { x: cx + s*p[0], y: cy - s*p[1], d: 0 };
+      const [x,y,z] = p, ca=Math.cos(V.yaw), sa=Math.sin(V.yaw), cb=Math.cos(V.pitch), sb=Math.sin(V.pitch);
+      const x1 = x*ca - y*sa, y1 = x*sa + y*ca;
+      const y2 = y1*cb - z*sb, z2 = y1*sb + z*cb;
+      return { x: cx + s*x1, y: cy - s*z2, d: y2 };
+    };
+    V.clear = () => { ctx.clearRect(0,0,W,H); };
+    V.line = (a,b,col,w=2,dash) => { const A=V.P(a), B=V.P(b); ctx.save(); ctx.strokeStyle=col; ctx.lineWidth=w; if (dash) ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke(); ctx.restore(); };
+    V.arrow = (a,b,col,label,w=3) => {
+      const A=V.P(a), B=V.P(b), dx=B.x-A.x, dy=B.y-A.y, len=Math.hypot(dx,dy);
+      ctx.save(); ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=w; ctx.lineCap='round';
+      if (len>2){ const ux=dx/len, uy=dy/len, h=Math.min(13, len*0.45);
+        ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x-ux*h*0.8,B.y-uy*h*0.8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(B.x,B.y); ctx.lineTo(B.x-ux*h-uy*h*0.5, B.y-uy*h+ux*h*0.5); ctx.lineTo(B.x-ux*h+uy*h*0.5, B.y-uy*h-ux*h*0.5); ctx.closePath(); ctx.fill(); }
+      if (label) V.text(b, label, col, 8, -8);
+      ctx.restore();
+    };
+    V.dot = (p,col,r=5,label) => { const A=V.P(p); ctx.save(); ctx.fillStyle=col; ctx.beginPath(); ctx.arc(A.x,A.y,r,0,7); ctx.fill(); ctx.restore(); if (label) V.text(p,label,col,8,-8); };
+    V.ring = (p,col,r=8) => { const A=V.P(p); ctx.save(); ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(A.x,A.y,r,0,7); ctx.stroke(); ctx.restore(); };
+    V.text = (p,t,col,dx=0,dy=0) => { const A=V.P(p); ctx.save(); ctx.font='600 14px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.fillStyle=col;
+      let x = A.x+dx, y = A.y+dy; const w = ctx.measureText(t).width; x = Math.max(4, Math.min(W-w-4, x)); y = Math.max(14, Math.min(H-4, y)); ctx.fillText(t,x,y); ctx.restore(); };
+    V.poly = (pts,col,alpha) => { if (pts.length<3) return; ctx.save(); ctx.globalAlpha=alpha; ctx.fillStyle=col; ctx.beginPath(); pts.forEach((p,i)=>{ const A=V.P(p); i?ctx.lineTo(A.x,A.y):ctx.moveTo(A.x,A.y); }); ctx.closePath(); ctx.fill(); ctx.globalAlpha=Math.min(1,alpha*3); ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.stroke(); ctx.restore(); };
+    V.axes = () => {
+      const g = css('--grid'), m = css('--muted');
+      if (V.dim===2){ for (let i=-3;i<=3;i++){ V.line([i,-L],[i,L],g,1); V.line([-L,i],[L,i],g,1); }
+        V.line([-L,0],[L,0],m,1.5); V.line([0,-L],[0,L],m,1.5); V.text([L,0],'x',m,-14,-6); V.text([0,L],'y',m,6,14); return; }
+      for (let i=-3;i<=3;i++){ V.line([i,-3,0],[i,3,0],g,1); V.line([-3,i,0],[3,i,0],g,1); }
+      V.line([-L,0,0],[L,0,0],m,1.5); V.line([0,-L,0],[0,L,0],m,1.5); V.line([0,0,-L],[0,0,L],m,1.5);
+      const lb = V.lab || ['x','y','z']; V.text([L,0,0],lb[0],m,4,0); V.text([0,L,0],lb[1],m,4,0); V.text([0,0,L],lb[2],m,4,0);
+    };
+    // piano n·p = d dentro il cubo [-L, L]³
+    V.plane = (n,d,col,alpha=0.18) => {
+      const c = [-L,L], E = [], pts = [];
+      for (const a of c) for (const b of c){ E.push([[-L,a,b],[L,a,b]]); E.push([[a,-L,b],[a,L,b]]); E.push([[a,b,-L],[a,b,L]]); }
+      E.forEach(([p,q]) => { const fp = dot(n,p)-d, fq = dot(n,q)-d; if ((fp<=0&&fq>=0)||(fp>=0&&fq<=0)){ if (Math.abs(fp-fq)<1e-12) return; const t = fp/(fp-fq); pts.push(add(p, mul(t, add(q, mul(-1,p))))); } });
+      if (pts.length<3) return;
+      const ctr = mul(1/pts.length, pts.reduce((a,b)=>add(a,b),[0,0,0]));
+      const e1 = Math.abs(n[0])<0.9 ? cross(n,[1,0,0]) : cross(n,[0,1,0]), e2 = cross(n,e1);
+      pts.sort((p,q)=>{ const P=add(p,mul(-1,ctr)), Q=add(q,mul(-1,ctr)); return Math.atan2(dot(P,e2),dot(P,e1)) - Math.atan2(dot(Q,e2),dot(Q,e1)); });
+      V.poly(pts, col, alpha);
+    };
+    // retta {p0 + t·v} tagliata al quadrato/cubo
+    V.fullLine = (v,col,w=2.5,p0) => { p0 = p0 || v.map(()=>0); let lo=-1e9, hi=1e9;
+      v.forEach((vi,i)=>{ if (Math.abs(vi)<1e-9) return; const a=(-L-p0[i])/vi, b=(L-p0[i])/vi; lo=Math.max(lo,Math.min(a,b)); hi=Math.min(hi,Math.max(a,b)); });
+      if (lo<hi) V.line(add(p0,mul(lo,v)), add(p0,mul(hi,v)), col, w); };
+    // drag per girare
+    let drag=null;
+    cv.addEventListener('pointerdown', e => { if (V.dim!==3) return; drag={x:e.clientX,y:e.clientY,yaw:V.yaw,pitch:V.pitch}; cv.setPointerCapture(e.pointerId); V.spin=false; V.onSpin && V.onSpin(); });
+    cv.addEventListener('pointermove', e => { if (!drag) return; V.yaw = drag.yaw + (e.clientX-drag.x)*0.01; V.pitch = Math.max(-1.45, Math.min(1.45, drag.pitch + (e.clientY-drag.y)*0.01)); V.redraw(); });
+    cv.addEventListener('pointerup', () => drag=null); cv.addEventListener('pointercancel', () => drag=null);
+    return V;
+  }
+
+  /* ---------- le scene ---------- */
+  const C = () => ({ u: css('--u'), v: css('--v'), w: css('--w'), ok: css('--ok'), bad: css('--bad'), ink: css('--ink'), muted: css('--muted') });
+  const S = {};
+
+  S.vettore = { t:'Un vettore è una freccia (e un punto)', dim:3,
+    look:'Muovi i tre numeri. La freccia parte sempre dall\'origine (0, 0, 0) e arriva nel punto. Le linee tratteggiate mostrano i tre numeri: quanto vai lungo x, lungo y e in su lungo z. Trascina il disegno per girarlo.',
+    ctl:[['x','x',-3,3,.5,2],['y','y',-3,3,.5,1],['z','z',-3,3,.5,2]],
+    draw(V,s,c){ const p=[s.x,s.y,s.z];
+      V.line([s.x,0,0],[s.x,s.y,0],c.muted,1.5,[4,4]); V.line([0,s.y,0],[s.x,s.y,0],c.muted,1.5,[4,4]); V.line([s.x,s.y,0],p,c.muted,1.5,[4,4]);
+      V.dot([s.x,0,0],c.muted,3); V.dot([0,s.y,0],c.muted,3); V.arrow([0,0,0],p,c.u,'v'); V.dot(p,c.u,4);
+      return 'v = '+vec(p)+': '+fmt(s.x)+' lungo x, '+fmt(s.y)+' lungo y, '+fmt(s.z)+' lungo z. È un elemento di R³.'; } };
+
+  S.somma = { t:'Sommare: una freccia in coda all\'altra', dim:2,
+    look:'Muovi il cursore "sposta w": la freccia arancione w viaggia fino alla punta di v. Dove arriva la sua punta c\'è v + w (viola). È la regola del parallelogramma: i numeri si sommano posto per posto.',
+    ctl:[['vx','v, 1° numero',-3,3,.5,2],['vy','v, 2° numero',-3,3,.5,1],['wx','w, 1° numero',-3,3,.5,1],['wy','w, 2° numero',-3,3,.5,2],['k','sposta w',0,1,.05,1]],
+    draw(V,s,c){ const v=[s.vx,s.vy], w=[s.wx,s.wy], st=mul(s.k,v), sum=add(v,w);
+      V.line(v,sum,c.muted,1,[4,4]); V.line(w,sum,c.muted,1,[4,4]);
+      V.arrow([0,0],v,c.u,'v'); V.arrow([0,0],w,c.v,s.k>0.05?'':'w',2); V.arrow(st,add(st,w),c.v,'w');
+      if (s.k>0.97) V.arrow([0,0],sum,c.w,'v + w');
+      return 'v + w = '+vec(v)+' + '+vec(w)+' = ('+fmt(s.vx)+' + '+fmt(s.wx)+', '+fmt(s.vy)+' + '+fmt(s.wy)+') = '+vec(sum); } };
+
+  S.scalare = { t:'Moltiplicare per un numero: allungare, accorciare, ribaltare', dim:2,
+    look:'Muovi λ. Con λ = 2 la freccia è lunga il doppio, con λ = 0,5 la metà, con λ negativo si ribalta. Spunta "lascia la traccia": tutti i λ·v insieme formano una retta per l\'origine. Quella retta è Span(v).',
+    ctl:[['vx','v, 1° numero',-3,3,.5,1],['vy','v, 2° numero',-3,3,.5,1.5],['l','λ',-2.5,2.5,.1,2],['tr','lascia la traccia (Span di v)','check',0]],
+    draw(V,s,c){ const v=[s.vx,s.vy], lv=mul(s.l,v);
+      if (s.tr) V.fullLine(v,c.ok,3);
+      V.arrow([0,0],lv,c.w,'λ·v',4); V.arrow([0,0],v,c.u,'v',2);
+      return 'λ·v = '+fmt(s.l)+'·'+vec(v)+' = ('+fmt(s.l)+'·'+fmt(s.vx)+', '+fmt(s.l)+'·'+fmt(s.vy)+') = '+vec(lv)+(s.l<0?' · ribaltata':Math.abs(s.l)>1?' · più lunga':Math.abs(s.l)<1?' · più corta':''); } };
+
+  S.span2 = { t:'Lo Span di due vettori è un piano', dim:3,
+    look:'Muovi λ e μ: il punto viola λ·u + μ·v si sposta, ma resta sempre su una superficie piatta. Spunta "mostra tutto lo Span" per vedere il piano. Poi spunta "v multiplo di u": il piano si schiaccia in una retta, perché v non aggiunge una direzione nuova. Gira il disegno per vederlo bene.',
+    ctl:[['l','λ',-2,2,.1,1.2],['m','μ',-2,2,.1,0.8],['all','mostra tutto lo Span','check',0],['dep','v multiplo di u (v = −0,5·u)','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[2,0,1], v=s.dep?[-1,0,-0.5]:[0,2,1], lu=mul(s.l,u), p=add(lu,mul(s.m,v));
+      if (s.all){ if (s.dep) V.fullLine(u,c.ok,4); else V.plane(cross(u,v),0,c.ok,0.2); }
+      V.line([0,0,0],lu,c.u,1.5,[4,4]); V.line(lu,p,c.v,1.5,[4,4]);
+      V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.dot(p,c.w,6,'λu + μv');
+      return 'λ·u + μ·v = '+fmt(s.l)+'·'+vec(u)+' + '+fmt(s.m)+'·'+vec(v)+' = '+vec(p)+'<br>'+(s.dep?'v è multiplo di u: Span(u, v) è solo una <b>retta</b>, dimensione 1.':'u e v non sono multipli: Span(u, v) è un <b>piano</b> per l\'origine, dimensione 2.'); } };
+
+  S.retta = { t:'Sottospazio o no? La retta y = 2x + c', dim:2,
+    look:'Con c = 0 la retta passa per l\'origine. Prendi due suoi punti P e Q e guarda P + Q: resta sulla retta (verde). Ora metti c = 1: la retta non passa per l\'origine e P + Q esce dalla retta (rosso). Per questo y = 2x + 1 non è un sottospazio.',
+    ctl:[['c','c (quanto è alzata la retta)',-2,2,.5,0],['p','P: x =',-1.5,1.5,.25,0.5],['q','Q: x =',-1.5,1.5,.25,-1]],
+    draw(V,s,c){ const P=[s.p,2*s.p+s.c], Q=[s.q,2*s.q+s.c], R=add(P,Q), on=Math.abs(R[1]-(2*R[0]+s.c))<1e-9;
+      V.fullLine([1,2],c.ok,3,[0,s.c]);
+      V.dot([0,0],Math.abs(s.c)<1e-9?c.ok:c.bad,5,'0');
+      V.arrow([0,0],P,c.u,'P'); V.arrow([0,0],Q,c.v,'Q'); V.arrow([0,0],R,on?c.ok:c.bad,'P + Q'); if (!on) V.ring(R,c.bad,10);
+      return 'P = '+vec(P)+', Q = '+vec(Q)+', P + Q = '+vec(R)+'<br>Sulla retta serve y = 2x + c: '+fmt(R[1])+' '+(on?'=':'≠')+' 2·'+fmt(R[0])+' + '+fmt(s.c)+' = '+fmt(2*R[0]+s.c)+' → '+(on?'<b>resta sulla retta</b>':'<b>esce dalla retta</b>: non è un sottospazio'); } };
+
+  S.piano = { t:'Un piano dato con una equazione: x + y − z = d', dim:3,
+    look:'Il piano verde sono tutti i punti con x + y − z = d. Con d = 0 passa per l\'origine: P + Q e 2·P restano sul piano. Muovi d: il piano si sposta, l\'origine resta fuori e P + Q esce (rosso). Solo con il termine noto 0 è un sottospazio.',
+    ctl:[['d','d (termine noto)',-2,2,.5,0],['k','multiplo di P: k =',-2,2,.5,2],['spin','fai girare','check',1]],
+    draw(V,s,c){ const d=s.d, P=[1,0,1-d], Q=[0,1,1-d], R=add(P,Q), K=mul(s.k,P), f=p=>p[0]+p[1]-p[2];
+      V.plane([1,1,-1],d,c.ok,0.2);
+      const okR=Math.abs(f(R)-d)<1e-9, okK=Math.abs(f(K)-d)<1e-9;
+      V.dot([0,0,0],Math.abs(d)<1e-9?c.ok:c.bad,5,'0');
+      V.arrow([0,0,0],P,c.u,'P'); V.arrow([0,0,0],Q,c.v,'Q');
+      V.arrow([0,0,0],R,okR?c.ok:c.bad,'P + Q'); V.dot(K,okK?c.ok:c.bad,5,'k·P');
+      return 'P = '+vec(P)+', Q = '+vec(Q)+' stanno sul piano.<br>P + Q = '+vec(R)+': x + y − z = '+fmt(f(R))+(okR?' = d ✓':' ≠ '+fmt(d)+' ✗')+'<br>k·P = '+vec(K)+': x + y − z = '+fmt(f(K))+(okK?' = d ✓':' ≠ '+fmt(d)+' ✗')+'<br>'+(Math.abs(d)<1e-9?'<b>Sottospazio</b>: con le operazioni non si esce.':'<b>Non è un sottospazio</b>: manca lo 0 e le operazioni fanno uscire.'); } };
+
+  S.span3 = { t:'Tre vettori: tutto lo spazio, oppure solo un piano', dim:3,
+    look:'I puntini sono tante combinazioni a·u + b·v + c·w. Se w è fuori dal piano di u e v, i puntini riempiono una nuvola in tutte le direzioni: Span = R³. Spunta "w nel piano di u e v": i puntini si schiacciano su un piano.',
+    ctl:[['flat','w nel piano di u e v (w = u + v)','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[1.5,0,0], v=[0,1.5,0.5], w=s.flat?add(u,v):[0.3,-0.4,1.6];
+      const ks=[-1,-0.5,0,0.5,1];
+      for (const a of ks) for (const b of ks) for (const k of ks){ const p=add(add(mul(a,u),mul(b,v)),mul(k,w)); V.dot(p,c.w,2.2); }
+      if (s.flat) V.plane(cross(u,v),0,c.ok,0.15);
+      V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.arrow([0,0,0],w,c.ok,'w');
+      const r=rank([u,v,w]).r;
+      return 'u = '+vec(u)+', v = '+vec(v)+', w = '+vec(w)+'<br>rango = '+r+' → Span(u, v, w) '+(r===3?'= <b>tutto R³</b> (dimensione 3)':'= un <b>piano</b> (dimensione 2): w = u + v è di troppo'); } };
+
+  S.indip = { t:'Indipendenti o dipendenti? Il terzo vettore esce dal piano?', dim:3,
+    look:'Il piano verde è Span(u, v). Muovi i numeri di w. Se w esce dal piano (verde) i tre vettori sono indipendenti: tre direzioni diverse. Se w cade nel piano (rosso) sono dipendenti: w si costruisce con u e v. Prova w = (0, 1, 1): cade nel piano, perché è u + v.',
+    ctl:[['wx','w, 1° numero',-2,2,.5,1],['wy','w, 2° numero',-2,2,.5,0],['wz','w, 3° numero',-2,2,.5,0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[1,1,0], v=[-1,0,1], w=[s.wx,s.wy,s.wz], n=cross(u,v), dd=dot(n,w), inside=Math.abs(dd)<1e-9;
+      V.plane(n,0,c.ok,0.18); if (!inside){ const foot=add(w,mul(-dd/dot(n,n),n)); V.line(foot,w,c.muted,1.5,[4,4]); V.dot(foot,c.muted,3); }
+      V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.arrow([0,0,0],w,inside?c.bad:c.ok,'w',4);
+      return 'u = (1, 1, 0), v = (−1, 0, 1), w = '+vec(w)+'<br>'+(norm(w)<1e-9?'w = 0: sempre dipendenti.':inside?'w sta nel piano di u e v: <b>dipendenti</b> (rango 2).':'w esce dal piano: <b>indipendenti</b> (rango 3), sono una base di R³.'); } };
+
+  S.base = { t:'Una base è un reticolo: le coordinate sono "quanti passi"', dim:2,
+    look:'Le linee sottili sono tutti i punti a·b₁ + b·b₂ con a, b interi: un reticolo storto. Muovi il punto P: le sue coordinate nella base sono quanti passi fai lungo b₁ e poi lungo b₂. Se metti b₂ multiplo di b₁ il reticolo si schiaccia: non è più una base.',
+    ctl:[['b1x','b₁, 1°',-2,2,.5,1],['b1y','b₁, 2°',-2,2,.5,1],['b2x','b₂, 1°',-2,2,.5,1],['b2y','b₂, 2°',-2,2,.5,2],['px','P, 1°',-3,3,.5,3],['py','P, 2°',-3,3,.5,5]],
+    draw(V,s,c){ const b1=[s.b1x,s.b1y], b2=[s.b2x,s.b2y], P=[s.px,s.py], D=b1[0]*b2[1]-b1[1]*b2[0];
+      if (Math.abs(D)>1e-9){ for (let k=-8;k<=8;k++){ V.fullLine(b1,c.muted+'55',1,mul(k,b2)); V.fullLine(b2,c.muted+'55',1,mul(k,b1)); }
+        const a=(P[0]*b2[1]-P[1]*b2[0])/D, b=(b1[0]*P[1]-b1[1]*P[0])/D, A=mul(a,b1);
+        V.line([0,0],A,c.u,2,[5,4]); V.line(A,P,c.v,2,[5,4]);
+        V.arrow([0,0],b1,c.u,'b₁',4); V.arrow([0,0],b2,c.v,'b₂',4); V.dot(P,c.w,6,'P');
+        return 'P = '+vec(P)+' = '+fmt(a)+'·b₁ + '+fmt(b)+'·b₂. Coordinate di P nella base: ('+fmt(a)+', '+fmt(b)+').<br>Controllo: '+fmt(a)+'·'+vec(b1)+' + '+fmt(b)+'·'+vec(b2)+' = '+vec(add(mul(a,b1),mul(b,b2))); }
+      V.fullLine(b1.some(x=>x)?b1:b2,c.bad,3); V.arrow([0,0],b1,c.u,'b₁',4); V.arrow([0,0],b2,c.v,'b₂',4); V.dot(P,c.w,6,'P');
+      return 'b₁ e b₂ sono sulla stessa retta (det = '+fmt(b1[0])+'·'+fmt(b2[1])+' − '+fmt(b1[1])+'·'+fmt(b2[0])+' = 0): <b>non sono una base</b>, arrivano solo sulla retta rossa.'; } };
+
+  S.cartpar = { t:'Stesso piano, due descrizioni: equazione e Span', dim:3,
+    look:'Il piano verde è x − 2y + z = 0. Le frecce (2, 1, 0) e (−1, 0, 1) stanno sul piano. Muovi s e t: il punto s·(2, 1, 0) + t·(−1, 0, 1) gira sul piano e l\'equazione dà sempre 0. Equazione e Span descrivono lo stesso insieme.',
+    ctl:[['a','s',-1.5,1.5,.25,1],['b','t',-1.5,1.5,.25,1],['spin','fai girare','check',1]],
+    draw(V,s,c){ const v1=[2,1,0], v2=[-1,0,1], p=add(mul(s.a,v1),mul(s.b,v2));
+      V.plane([1,-2,1],0,c.ok,0.2); V.line([0,0,0],mul(s.a,v1),c.u,1.5,[4,4]); V.line(mul(s.a,v1),p,c.v,1.5,[4,4]);
+      V.arrow([0,0,0],v1,c.u,'(2, 1, 0)'); V.arrow([0,0,0],v2,c.v,'(−1, 0, 1)'); V.dot(p,c.w,6,'punto');
+      return 'punto = '+fmt(s.a)+'·(2, 1, 0) + '+fmt(s.b)+'·(−1, 0, 1) = '+vec(p)+'<br>x − 2y + z = '+fmt(p[0])+' − 2·'+fmt(p[1])+' + '+fmt(p[2])+' = '+fmt(p[0]-2*p[1]+p[2])+' ✓'; } };
+
+  S.dimensione = { t:'Dimensione 0, 1, 2, 3', dim:3,
+    look:'Muovi "dimensione": 0 è solo l\'origine, 1 è una retta per l\'origine (un vettore), 2 è un piano (due vettori indipendenti), 3 è tutto R³ (tre vettori indipendenti). La dimensione è il numero di vettori di una base.',
+    ctl:[['k','dimensione',0,3,1,2],['spin','fai girare','check',1]],
+    draw(V,s,c){ const B=[[1.6,0.4,0],[-0.3,1.5,0.4],[0.2,-0.3,1.6]].slice(0,s.k);
+      if (s.k===1) V.fullLine(B[0],c.ok,4); if (s.k===2) V.plane(cross(B[0],B[1]),0,c.ok,0.22);
+      if (s.k===3){ const ks=[-1,-.5,0,.5,1]; for (const a of ks) for (const b of ks) for (const d of ks) V.dot(add(add(mul(a*1.6,[1,0,0]),mul(b*1.6,[0,1,0])),mul(d*1.6,[0,0,1])),c.ok,2); }
+      V.dot([0,0,0],c.ink,5,'0'); B.forEach((b,i)=>V.arrow([0,0,0],b,[c.u,c.v,c.w][i],'b'+'₁₂₃'[i]));
+      return ['{0}: solo l\'origine, base vuota, <b>dimensione 0</b>.','Retta per l\'origine = Span(b₁): <b>dimensione 1</b>.','Piano per l\'origine = Span(b₁, b₂): <b>dimensione 2</b>.','Tutto R³ = Span(b₁, b₂, b₃): <b>dimensione 3</b>.'][s.k]; } };
+
+  const PRE = [
+    { n:'(1, 0, 1), (2, 0, 2), (0, 1, 1)', v:[[1,0,1],[2,0,2],[0,1,1]] },
+    { n:'(1, 2, 3), (2, 4, 6), (3, 6, 9)', v:[[1,2,3],[2,4,6],[3,6,9]].map(a=>mul(0.45,a)), real:[[1,2,3],[2,4,6],[3,6,9]] },
+    { n:'(1, 0, 0), (0, 1, 0), (1, 1, 1)', v:[[1,0,0],[0,1,0],[1,1,1]] },
+    { n:'(1, 1, 0), (−1, 0, 1), (0, 1, 1)', v:[[1,1,0],[-1,0,1],[0,1,1]] }
+  ];
+  S.rango = { t:'Rango = dimensione dello Span. Quali vettori tenere?', dim:3,
+    look:'Scegli un gruppo di tre vettori. Il verde mostra il loro Span: una retta (rango 1), un piano (rango 2) o tutto lo spazio (rango 3). I vettori segnati con il cerchio rosso sono di troppo: l\'estrazione li toglie e tiene gli altri, che sono una base dello Span.',
+    ctl:[['g','gruppo','select',0,PRE.map(p=>p.n)],['spin','fai girare','check',1]],
+    draw(V,s,c){ const P=PRE[s.g], vs=P.v, real=P.real||vs, R=rank(real), col=[c.u,c.v,c.w];
+      if (R.r===1) V.fullLine(vs[0],c.ok,4); else if (R.r===2){ const a=vs[R.piv[0]], b=vs[R.piv[1]]; V.plane(cross(a,b),0,c.ok,0.2); }
+      else { const ks=[-1,-.5,0,.5,1]; for (const a of ks) for (const b of ks) for (const d of ks) V.dot([a*2.2,b*2.2,d*2.2],c.ok,1.8); }
+      vs.forEach((v,i)=>{ const keep=R.piv.includes(i); V.arrow([0,0,0],v,col[i],'v'+'₁₂₃'[i]+(keep?'':' (di troppo)'),keep?4:2); if (!keep) V.ring(v,c.bad,9); });
+      return 'rango = '+R.r+' → Span = '+['','una retta','un piano','tutto R³'][R.r]+' (dimensione '+R.r+').<br>Base estratta: '+R.piv.map(i=>'v'+'₁₂₃'[i]+' = '+vec(real[i])).join(', ')+'.'; } };
+
+  S.completa = { t:'Completare: aggiungi un vettore fuori dal piano', dim:3,
+    look:'u = (1, 1, 0) e v = (−1, 0, 1) fanno un piano (verde). Per arrivare a una base di R³ serve un terzo vettore fuori da quel piano. Scegli quale aggiungere: e₁, e₂, e₃ escono dal piano; u + v no.',
+    ctl:[['g','aggiungo','select',0,['e₁ = (1, 0, 0)','e₂ = (0, 1, 0)','e₃ = (0, 0, 1)','u + v = (0, 1, 1)']],['spin','fai girare','check',1]],
+    draw(V,s,c){ const u=[1,1,0], v=[-1,0,1], w=[[1,0,0],[0,1,0],[0,0,1],[0,1,1]][s.g], n=cross(u,v), inside=Math.abs(dot(n,w))<1e-9;
+      V.plane(n,0,c.ok,0.18); V.arrow([0,0,0],u,c.u,'u'); V.arrow([0,0,0],v,c.v,'v'); V.arrow([0,0,0],w,inside?c.bad:c.ok,'nuovo',4);
+      return inside?'Il nuovo vettore sta nel piano: è di troppo, <b>non completa</b>.':'Il nuovo vettore esce dal piano: u, v e lui sono <b>una base di R³</b> (rango 3).'; } };
+
+
+  /* ---------- matrici e trasposta ---------- */
+  const mx = rows => Lav.M(rows.map(r=>r.map(fmt)));
+
+  S.matrice = { t:'Che cosa fa una matrice al piano: lo deforma', dim:2,
+    look:'Una matrice 2 × 2 A prende ogni vettore v e lo manda in A·v. Muovi "da prima a dopo": la griglia quadrata si deforma piano piano. La freccia blu e₁ = (1, 0) finisce sulla 1ª colonna di A, la arancione e₂ = (0, 1) sulla 2ª colonna. Il quadratino viola diventa un parallelogramma. Poi spunta "usa ᵗA": la forma cambia, ma l\'area resta la stessa. Questo lo studi bene nel capitolo 4: qui serve solo a vedere.',
+    ctl:[['a','a (in alto a sx)',-2,2,.5,2],['b','b (in alto a dx)',-2,2,.5,1],['c','c (in basso a sx)',-2,2,.5,0],['d','d (in basso a dx)',-2,2,.5,1],['t','da prima (0) a dopo (1)',0,1,.05,1],['tr','usa ᵗA invece di A','check',0]],
+    draw(V,s,c){ const A = s.tr ? [[s.a,s.c],[s.b,s.d]] : [[s.a,s.b],[s.c,s.d]], t=s.t;
+      const Mt = [[1-t+t*A[0][0], t*A[0][1]],[t*A[1][0], 1-t+t*A[1][1]]];
+      const c1=[Mt[0][0],Mt[1][0]], c2=[Mt[0][1],Mt[1][1]], img=p=>add(mul(p[0],c1),mul(p[1],c2));
+      for (let k=-6;k<=6;k++){ if (norm(c2)>1e-9) V.fullLine(c2,c.muted+'66',1,mul(k,c1)); if (norm(c1)>1e-9) V.fullLine(c1,c.muted+'66',1,mul(k,c2)); }
+      V.poly([[0,0],c1,add(c1,c2),c2],c.w,0.22);
+      V.arrow([0,0],c1,c.u,'A·e₁',4); V.arrow([0,0],c2,c.v,'A·e₂',4);
+      const P=[1,1], AP=img(P); V.dot(AP,c.ok,5,'A·(1, 1)');
+      const det = A[0][0]*A[1][1]-A[0][1]*A[1][0];
+      const nome = s.tr?'ᵗA':'A';
+      return nome+' = '+mx(A)+(t<1?' &nbsp; (sei a metà strada: muovi il cursore fino a 1)':'')+'<br>'+nome+'·e₁ = 1ª colonna = '+vec([A[0][0],A[1][0]])+', &nbsp; '+nome+'·e₂ = 2ª colonna = '+vec([A[0][1],A[1][1]])
+        +'<br>'+nome+'·(1, 1) = ('+fmt(A[0][0])+'·1 + '+fmt(A[0][1])+'·1, '+fmt(A[1][0])+'·1 + '+fmt(A[1][1])+'·1) = '+vec([A[0][0]+A[0][1],A[1][0]+A[1][1]])
+        +'<br>Area del parallelogramma = |'+fmt(A[0][0])+'·'+fmt(A[1][1])+' − '+fmt(A[0][1])+'·'+fmt(A[1][0])+'| = '+fmt(Math.abs(det))+(Math.abs(det)<1e-9?': il piano si <b>schiaccia</b> su una retta (o un punto).':'.')+(s.tr?' È la stessa area di A: A e ᵗA deformano in modo diverso, ma ingrandiscono le aree della stessa quantità.':''); } };
+
+  S.specchio = { t:'La trasposta è uno specchio: le simmetriche sono lo specchio', dim:3, view:[1.25,0.18], lab:['a','b','c'],
+    look:'Le matrici sono vettori (lezione 2). Prendo le matrici '+'(a b / c 0)'+': hanno 3 numeri, quindi sono punti dello spazio (a, b, c). La trasposta scambia b e c: il punto A va in ᵗA. Spunta "mostra lo specchio": ᵗA è il riflesso di A in uno specchio verde. Lo specchio sono le matrici con b = c, cioè le <b>simmetriche</b>: un sottospazio (un piano per l\'origine). Le <b>antisimmetriche</b> sono la retta rossa perpendicolare. S = (A + ᵗA)/2 è il punto a metà tra A e il suo riflesso, e sta sullo specchio.',
+    ctl:[['a','a',-2,2,.5,1],['b','b',-2,2,.5,2],['c','c',-2,2,.5,0],['mir','mostra lo specchio (simmetriche)','check',1],['anti','mostra le antisimmetriche','check',0],['sn','mostra S e N','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const A=[s.a,s.b,s.c], T=[s.a,s.c,s.b], Sm=mul(0.5,add(A,T)), N=mul(0.5,add(A,mul(-1,T)));
+      if (s.mir) V.plane([0,1,-1],0,c.ok,0.18);
+      if (s.anti) V.fullLine([0,1,-1],c.bad,3);
+      V.line(A,T,c.muted,1.5,[4,4]);
+      V.arrow([0,0,0],A,c.u,'A',4); V.arrow([0,0,0],T,c.v,'ᵗA',4);
+      if (s.sn){ V.arrow([0,0,0],Sm,c.ok,'S',3); V.arrow([0,0,0],N,c.bad,'N',3); V.line(Sm,A,c.bad,1.5,[2,3]); } else V.dot(Sm,c.ok,4);
+      const sym = Math.abs(s.b-s.c)<1e-9, anti = Math.abs(s.a)<1e-9 && Math.abs(s.b+s.c)<1e-9;
+      return 'A = '+mx([[s.a,s.b],[s.c,0]])+' = punto '+vec(A)+', &nbsp; ᵗA = '+mx([[s.a,s.c],[s.b,0]])+' = punto '+vec(T)
+        +'<br>S = (A + ᵗA)/2 = ('+fmt(s.a)+' + '+fmt(s.a)+', '+fmt(s.b)+' + '+fmt(s.c)+', '+fmt(s.c)+' + '+fmt(s.b)+')/2 = '+vec(Sm)+' (simmetrica, sta sullo specchio)'
+        +'<br>N = (A − ᵗA)/2 = ('+fmt(s.a)+' − '+fmt(s.a)+', '+fmt(s.b)+' − '+fmt(s.c)+', '+fmt(s.c)+' − '+fmt(s.b)+')/2 = '+vec(N)+' (antisimmetrica, sulla retta rossa). S + N = '+vec(add(Sm,N))+' = A.'
+        +'<br>'+(sym&&anti?'A = 0: è sia simmetrica sia antisimmetrica.':sym?'b = c: A è <b>simmetrica</b>, sta sullo specchio e il riflesso è lei stessa (ᵗA = A).':anti?'a = 0 e c = −b: A è <b>antisimmetrica</b>, il riflesso è −A (ᵗA = −A).':'A non sta sullo specchio: ᵗA è un punto diverso.')
+        +'<br><small>Nota: metto 0 in basso a destra solo per poter disegnare, perché 4 numeri non si disegnano. Con 4 numeri è uguale, solo in uno spazio che non vediamo.</small>'; } };
+
+  const RC = [
+    { n:'(1 0 1 / 0 1 1)', A:[[1,0,1],[0,1,1]] },
+    { n:'(1 −1 1 / 2 −2 2)', A:[[1,-1,1],[2,-2,2]] },
+    { n:'(1 −1 0 / 2 1 1)', A:[[1,-1,0],[2,1,1]] }
+  ];
+  S.righecolonne = { t:'Trasposta: le righe diventano colonne, il rango non cambia', dim:3,
+    dimOf: s => s.vista===0 ? 3 : 2,
+    look:'A è 2 × 3. Le sue 2 <b>righe</b> sono vettori con 3 numeri: vivono in R³ (disegno 3D). Le sue 3 <b>colonne</b> sono vettori con 2 numeri: vivono in R² (disegno piatto). La trasposta scambia righe e colonne: le colonne di ᵗA sono le righe di A. Cambia "guardo" e confronta: i vettori stanno in spazi diversi, ma il numero di direzioni indipendenti (il rango) è lo stesso.',
+    ctl:[['g','matrice A','select',0,RC.map(p=>p.n)],['vista','guardo','select',0,['le righe di A = colonne di ᵗA (in R³)','le colonne di A = righe di ᵗA (in R²)']],['spin','fai girare','check',1]],
+    draw(V,s,c){ const A=RC[s.g].A, rows=A, cols=[0,1,2].map(j=>[A[0][j],A[1][j]]), col=[c.u,c.v,c.w];
+      const vs = s.vista===0 ? rows : cols, R = rank(vs);
+      if (s.vista===0){ if (R.r===1) V.fullLine(vs[0],c.ok,4); else V.plane(cross(vs[0],vs[1]),0,c.ok,0.2); }
+      else { if (R.r===1) V.fullLine(vs.find(v=>norm(v)>1e-9),c.ok,4); else V.poly([[-L,-L],[L,-L],[L,L],[-L,L]],c.ok,0.1); }
+      vs.forEach((v,i)=>V.arrow(v.map(()=>0),v,col[i],(s.vista===0?'riga ':'col. ')+(i+1),3));
+      const T=[[A[0][0],A[1][0]],[A[0][1],A[1][1]],[A[0][2],A[1][2]]];
+      return 'A = '+mx(A)+', &nbsp; ᵗA = '+mx(T)
+        +'<br>'+(s.vista===0?'Righe di A: '+vec(rows[0])+' e '+vec(rows[1])+'. Span = '+(R.r===1?'una retta in R³':'un piano in R³')
+                            :'Colonne di A: '+cols.map(vec).join(', ')+'. Span = '+(R.r===1?'una retta in R²':'tutto R²'))
+        +' → <b>rango '+R.r+'</b>.'+(R.r===1?' La 2ª riga è 2 volte la 1ª.':'')
+        +'<br>Nell\'altra vista trovi lo stesso rango: rk(A) = rk(ᵗA) = '+R.r+'. <span class="why mem">a memoria</span> il perché è lungo (capitolo 2).'; } };
+
+
+  /* ---------- capitolo 3: somma, intersezione, somma diretta ---------- */
+  const SUB = { // sottospazi di R³: piano (normale n) o retta (direzione d)
+    P1:{k:'p', n:[1,1,1], nome:'U = {x + y + z = 0}'}, P2:{k:'p', n:[1,-1,0], nome:'W = {x − y = 0}'},
+    L111:{k:'l', d:[1,1,1], nome:'W = Span((1, 1, 1))'}, Z:{k:'p', n:[0,0,1], nome:'{z = 0}'},
+    L110:{k:'l', d:[1,1,0], nome:'W = Span((1, 1, 0))'}, E1:{k:'l', d:[1,0,0], nome:'U = Span((1, 0, 0))'}, E2:{k:'l', d:[0,1,0], nome:'W = Span((0, 1, 0))'} };
+  const PAIRS = [
+    { n:'U = {x + y + z = 0}, W = {x − y = 0}', U:SUB.P1, W:SUB.P2 },
+    { n:'U = {x + y + z = 0}, W = Span((1, 1, 1))', U:SUB.P1, W:SUB.L111 },
+    { n:'U = {z = 0}, W = Span((1, 1, 0))', U:{...SUB.Z, nome:'U = {z = 0}'}, W:SUB.L110 },
+    { n:'U = Span((1, 0, 0)), W = Span((0, 1, 0))', U:SUB.E1, W:SUB.E2 },
+    { n:'U = {z = 0}, W = {z = 0} (lo stesso piano)', U:{...SUB.Z, nome:'U = {z = 0}'}, W:{...SUB.Z, nome:'W = {z = 0}'} }
+  ];
+  const par = (a,b) => norm(cross(a,b))<1e-9;
+  function meet(U,W){ // intersezione: {dim, d (retta), n (piano)}
+    if (U.k==='p' && W.k==='p') return par(U.n,W.n) ? {dim:2, n:U.n} : {dim:1, d:cross(U.n,W.n)};
+    if (U.k==='l' && W.k==='l') return par(U.d,W.d) ? {dim:1, d:U.d} : {dim:0};
+    const P = U.k==='p'?U:W, Lr = U.k==='p'?W:U; return Math.abs(dot(P.n,Lr.d))<1e-9 ? {dim:1, d:Lr.d} : {dim:0};
+  }
+  const dimOfSub = X => X.k==='p' ? 2 : 1;
+  function drawSub(V,X,col,a){ if (X.k==='p') V.plane(X.n,0,col,a); else V.fullLine(X.d,col,3.5); }
+
+  S.interseca = { t:'Due sottospazi: dove si toccano (∩) e cosa generano (+)', dim:3,
+    look:'U è blu, W è arancione. Scegli una coppia. Spunta "mostra U ∩ W": in rosso i vettori che stanno in <b>tutti e due</b>. Spunta "mostra U + W": in viola tutto quello che ottieni sommando un vettore di U e uno di W. Sotto c\'è il conto delle 4 dimensioni con la formula di Grassmann. La prima coppia è il problema di inizio capitolo.',
+    ctl:[['g','coppia','select',0,PAIRS.map(p=>p.n)],['int','mostra U ∩ W','check',1],['sum','mostra U + W','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const P=PAIRS[s.g], I=meet(P.U,P.W), dU=dimOfSub(P.U), dW=dimOfSub(P.W), dS=dU+dW-I.dim;
+      if (s.sum){ if (dS===3){ const ks=[-1,-.5,0,.5,1]; for (const a of ks) for (const b of ks) for (const d of ks) V.dot([a*2.2,b*2.2,d*2.2],c.w,1.8); }
+        else if (dS===2){ const n = P.U.k==='p'?P.U.n:P.W.k==='p'?P.W.n:cross(P.U.d,P.W.d); V.plane(n,0,c.w,0.14); } }
+      drawSub(V,P.U,c.u,0.16); drawSub(V,P.W,c.v,0.16);
+      if (s.int){ if (I.dim===0) V.dot([0,0,0],c.bad,7,'U ∩ W = {0}'); else if (I.dim===1){ V.fullLine(I.d,c.bad,5); } else V.plane(I.n,0,c.bad,0.1); }
+      const nomeI = I.dim===0?'solo {0}':I.dim===1?'una retta, Span('+vec((d=>{ const nz=d.filter(x=>Math.abs(x)>1e-9), m=Math.min(...nz.map(Math.abs))*Math.sign(nz[0]); return d.map(x=>x/m); })(I.d))+')':'tutto il piano';
+      return P.U.nome+' (dim '+dU+'), &nbsp; '+P.W.nome+' (dim '+dW+')'
+        +'<br>U ∩ W = '+nomeI+' → dim(U ∩ W) = '+I.dim
+        +'<br>Grassmann: dim(U + W) = '+dU+' + '+dW+' − '+I.dim+' = <b>'+dS+'</b> → U + W = '+['','una retta','un piano','tutto R³'][dS]
+        +'<br>'+(I.dim===0?'U ∩ W = {0}: la somma è <b>diretta</b>, si scrive U ⊕ W.':'U ∩ W ≠ {0}: la somma <b>non</b> è diretta.'); } };
+
+  const SP = [
+    { n:'due rette diverse', u:[2,0.4,0], w:[0.3,1.8,0.9] },
+    { n:'due rette uguali (w = −0,8·u)', u:[2,0.4,0], w:[-1.6,-0.32,0] }
+  ];
+  S.sommasp = { t:'U + W: sommo un vettore di U e uno di W', dim:3,
+    look:'U = Span(u) è la retta blu, W = Span(w) la retta arancione. Muovi a e b: il punto viola a·u + b·w è una somma "un pezzo da U più un pezzo da W". Guarda: quasi sempre <b>non</b> sta né su U né su W (per questo U ∪ W non è un sottospazio). Spunta "mostra tutte le somme": riempiono un piano, che è U + W. Con due rette uguali la somma resta la retta.',
+    ctl:[['g','caso','select',0,SP.map(p=>p.n)],['a','a (pezzo di U)',-1.5,1.5,.25,1],['b','b (pezzo di W)',-1.5,1.5,.25,1],['all','mostra tutte le somme (U + W)','check',0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const {u,w}=SP[s.g], A=mul(s.a,u), B=mul(s.b,w), p=add(A,B), same=par(u,w);
+      if (s.all){ if (same) V.fullLine(u,c.w,6); else V.plane(cross(u,w),0,c.w,0.18); }
+      V.fullLine(u,c.u,2.5); V.fullLine(w,c.v,2.5);
+      V.arrow([0,0,0],A,c.u,'a·u',3); V.line(A,p,c.v,2,[5,4]); V.arrow([0,0,0],B,c.v,'b·w',3); V.line(B,p,c.u,2,[5,4]);
+      V.dot(p,c.w,6,'a·u + b·w');
+      const onU=par(p,u)||norm(p)<1e-9, onW=par(p,w)||norm(p)<1e-9;
+      return 'a·u + b·w = '+fmt(s.a)+'·'+vec(u)+' + '+fmt(s.b)+'·'+vec(w)+' = '+vec(A)+' + '+vec(B)+' = '+vec(p)
+        +'<br>'+(same?'u e w sono sulla stessa retta: U + W = U = W, <b>dimensione 1</b>.'
+          :(onU||onW?'Questa somma sta su '+(onU&&onW?'tutte e due le rette (è lo 0)':onU?'U':'W')+'.':'Questa somma <b>non sta né su U né su W</b>: sta in U + W ma non in U ∪ W.')+' Tutte le somme insieme sono il piano Span(u, w): <b>dim(U + W) = 2</b>.'); } };
+
+  S.diretta = { t:'Somma diretta: ogni v si spezza in un solo modo', dim:2,
+    look:'U = Span(u) (blu) e W = Span(w) (arancione) sono due rette per l\'origine. Il vettore viola v si spezza in un pezzo su U e un pezzo su W: segui le linee tratteggiate (un parallelogramma). Sotto c\'è il sistema che trova i due numeri a e b. Se metti w sulla stessa retta di u, v non si spezza più (o si spezza in infiniti modi): la somma non è diretta.',
+    ctl:[['ux','u, 1°',-2,2,.5,2],['uy','u, 2°',-2,2,.5,1],['wx','w, 1°',-2,2,.5,-1],['wy','w, 2°',-2,2,.5,1],['vx','v, 1°',-3,3,.5,1],['vy','v, 2°',-3,3,.5,2]],
+    draw(V,s,c){ const u=[s.ux,s.uy], w=[s.wx,s.wy], v=[s.vx,s.vy], D=u[0]*w[1]-u[1]*w[0];
+      if (norm(u)>1e-9) V.fullLine(u,c.u,2.5); if (norm(w)>1e-9) V.fullLine(w,c.v,2.5);
+      if (Math.abs(D)<1e-9){ V.arrow([0,0],v,c.w,'v',4);
+        return 'u e w sono sulla stessa retta (u₁·w₂ − u₂·w₁ = '+fmt(u[0])+'·'+fmt(w[1])+' − '+fmt(u[1])+'·'+fmt(w[0])+' = 0): U ∩ W non è {0}, la somma <b>non è diretta</b> e U + W è solo una retta.'; }
+      const a=(v[0]*w[1]-v[1]*w[0])/D, b=(u[0]*v[1]-u[1]*v[0])/D, A=mul(a,u), B=mul(b,w);
+      V.line(A,v,c.v,1.5,[5,4]); V.line(B,v,c.u,1.5,[5,4]);
+      V.arrow([0,0],A,c.u,'a·u',3); V.arrow([0,0],B,c.v,'b·w',3); V.arrow([0,0],v,c.w,'v',4);
+      return 'Cerco a, b con a·'+vec(u)+' + b·'+vec(w)+' = '+vec(v)+'. Una equazione per ogni posto:'
+        +'<br>1° posto: '+fmt(u[0])+'·a '+(w[0]<0?'− '+fmt(-w[0]):'+ '+fmt(w[0]))+'·b = '+fmt(v[0])+' &nbsp; · &nbsp; 2° posto: '+fmt(u[1])+'·a '+(w[1]<0?'− '+fmt(-w[1]):'+ '+fmt(w[1]))+'·b = '+fmt(v[1])
+        +'<br>Soluzione: <b>a = '+fmt(a)+', b = '+fmt(b)+'</b> (una sola). Pezzo in U: '+vec(A)+', pezzo in W: '+vec(B)+'. Controllo: '+vec(A)+' + '+vec(B)+' = '+vec(add(A,B))
+        +'<br>U ∩ W = {0} e U + W = R²: <b>R² = U ⊕ W</b>.'; } };
+
+  /* ---------- montaggio ---------- */
+  function vedi(id, list){
+    const box = document.getElementById(id); if (!box) return;
+    box.className = 'vedi';
+    box.innerHTML = '<div class="vtabs" role="tablist"></div><div class="vtitle"></div><p class="vlook"></p><canvas class="tall" aria-label="laboratorio visivo"></canvas><p class="vhint"></p><div class="controls vctl"></div><p class="readout vout"></p>';
+    const tabs = box.querySelector('.vtabs'), cv = box.querySelector('canvas'), ctlBox = box.querySelector('.vctl');
+    let cur = null, st = {}, V = View(cv, 3), raf = 0;
+    const draw = () => { if (!cur) return; if (cur.dimOf){ V.dim = cur.dimOf(st); box.querySelector('.vhint').textContent = V.dim===3 ? 'Trascina il disegno con il dito o il mouse per girarlo.' : ''; } V.resize(); V.clear(); V.axes(); const out = cur.draw(V, st, C()); box.querySelector('.vout').innerHTML = out || ''; };
+    V.redraw = draw;
+    const tick = () => { raf = 0; if (st.spin && V.dim===3 && !box.closest('[hidden]')){ V.yaw += 0.006; draw(); raf = requestAnimationFrame(tick); } };
+    const startSpin = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    V.onSpin = () => { if (st.spin){ st.spin = 0; const cb = ctlBox.querySelector('[data-k="spin"]'); if (cb) cb.checked = false; } };
+    function pick(i){
+      const sc = S[list[i]]; cur = sc; st = {}; V.dim = sc.dim; V.lab = sc.lab || null; V.yaw = sc.view ? sc.view[0] : -0.6; V.pitch = sc.view ? sc.view[1] : 0.42;
+      tabs.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on', j===i));
+      box.querySelector('.vtitle').textContent = (i+1)+'. '+sc.t;
+      box.querySelector('.vlook').innerHTML = '<b>Cosa guardare.</b> '+sc.look;
+      box.querySelector('.vhint').textContent = sc.dim===3 ? 'Trascina il disegno con il dito o il mouse per girarlo.' : '';
+      ctlBox.innerHTML = '';
+      sc.ctl.forEach(([k,lab,a,b,c,d,e]) => {
+        const l = document.createElement('label');
+        if (a==='check'){ st[k]=b; l.innerHTML = '<input type="checkbox" data-k="'+k+'"'+(b?' checked':'')+'> '+lab; }
+        else if (a==='select'){ st[k]=b; l.innerHTML = lab+' <select data-k="'+k+'">'+c.map((o,j)=>'<option value="'+j+'"'+(j===b?' selected':'')+'>'+o+'</option>').join('')+'</select>'; }
+        else { st[k]=d; l.innerHTML = lab+' <input type="range" data-k="'+k+'" min="'+a+'" max="'+b+'" step="'+c+'" value="'+d+'"> <b>'+fmt(d)+'</b>'; }
+        ctlBox.appendChild(l);
+      });
+      ctlBox.querySelectorAll('[data-k]').forEach(el => el.oninput = () => {
+        const k = el.dataset.k; st[k] = el.type==='checkbox' ? (el.checked?1:0) : +el.value;
+        if (el.type==='range') el.nextElementSibling.textContent = fmt(+el.value);
+        draw(); if (k==='spin' && st.spin) startSpin(); });
+      draw(); if (st.spin) startSpin();
+    }
+    list.forEach((k,i) => { const b = document.createElement('button'); b.textContent = (i+1)+'. '+S[k].t.split(':')[0].split('?')[0]; b.onclick = () => pick(i); tabs.appendChild(b); });
+    box.pick = k => { const i = list.indexOf(k); if (i>=0) pick(i); };
+    pick(0);
+    Lav.onDraw(box.closest('.chapter').dataset.ch, () => { draw(); if (st.spin) startSpin(); });
+    // pulsanti "Prima guarda" altrove nel capitolo
+    box.closest('.chapter').querySelectorAll('[data-vedi]').forEach(btn => btn.onclick = () => { box.pick(btn.dataset.vedi); box.scrollIntoView({ behavior:'smooth', block:'start' }); });
+  }
+  Lav.vedi = vedi;
 })();
 </script>
   <!-- ================= CAPITOLO 1 · SPAZI VETTORIALI ================= -->
   <div class="chapter" data-ch="spazi" data-title="1 · Spazi vettoriali" data-date="20/11" data-full="Spazi vettoriali, sottospazi, span, basi" data-src="Libro pp. 43-54, 56-57, 60-64, 73-74 · Foglio 4" hidden>
     <section class="board">
       <div class="eyebrow">Capitolo 1 · giorno 20/11 · libro pp. 43-54, 56-57, 60-64, 73-74</div>
-      <h2>Spazi vettoriali: cose che si sommano e si allungano</h2>
-      <div class="prob"><b>Un caso che non sai ancora risolvere</b><p class="big">Risolvi il sistema <b>x + y − z = 0</b> (una equazione, tre incognite). Le soluzioni sono infinite. Come le scrivi <b>tutte</b> in poco spazio? E perché con <b>x + y − z = 1</b> lo stesso trucco non funziona?</p></div>
-      <h3>Perché con quello che sai non ci riesci</h3>
-      <p>Con Gauss sai arrivare a "infinite soluzioni", ma non hai un modo per <b>descriverle tutte</b> con pochi vettori, e non hai un criterio per capire che cosa cambia quando a destra c'è 1 invece di 0.</p>
-      <h3>Lo strumento nuovo</h3>
-      <p>Due parole nuove. Lo <b>Span</b> di alcuni vettori è l'insieme di tutte le loro combinazioni λ·u + μ·v: con 2 vettori descrivi infinite soluzioni. Un <b>sottospazio</b> è un insieme che contiene 0 ed è chiuso per somme e multipli: solo i sottospazi si possono scrivere come Span.</p>
-      <div class="solve"><b>Il caso risolto, passo per passo</b><ol><li>x + y − z = 0 ⇒ z = x + y</li><li>(x, y, z) = (x, y, x + y) = (x, 0, x) + (0, y, y)</li><li>= x·(1, 0, 1) + y·(0, 1, 1)</li><li>Soluzioni = Span((1, 0, 1), (0, 1, 1))</li><li>Con = 1: (0, 0, 0) → 0 + 0 − 0 = 0 ≠ 1 ⇒ 0 non è soluzione</li><li>(1, 0, 0) e (0, 1, 0) sono soluzioni; somma (1, 1, 0): 1 + 1 − 0 = 2 ≠ 1</li><li>⇒ non è un sottospazio ⇒ non si scrive come Span</li></ol></div>
-      <div class="def"><b>La formula da usare</b><p>W ⊆ V è un sottospazio ⇔ ① 0 ∈ W, ② u, w ∈ W ⇒ u + w ∈ W, ③ w ∈ W, λ ∈ K ⇒ λ·w ∈ W.<br>Span(v₁, …, v<sub>k</sub>) = { λ₁·v₁ + … + λ<sub>k</sub>·v<sub>k</sub> : λ₁, …, λ<sub>k</sub> ∈ K }.</p><span class="why easy">perché: facile, sono le operazioni che usi per costruire le combinazioni</span></div>
-      <h3>Che casi risolvi così</h3>
-      <ul><li>Quiz: "quale di questi insiemi è un sottospazio?" (prima prova se contiene 0).</li><li>Scrivere tutte le soluzioni di un sistema <b>omogeneo</b> (= 0) come Span di pochi vettori.</li><li>Trovare una base di un sottospazio dato con equazioni.</li></ul>
-      <p class="exam">Quello che impari qui (sottospazio, span, indipendenza, base) lo riusi in <b>tutto</b> il resto del corso. All'esame arriva subito nel quiz: "quale di questi insiemi è un sottospazio?" (Foglio 4, domande 2, 4 e 10).</p>
+      <h2>Spazi vettoriali, da zero</h2>
+      <p class="big">Questo capitolo è <b>tutto nuovo</b>: nessuna di queste parole la conosci già, ed è normale. Lo facciamo con calma, in <b>6 lezioni piccole</b>, nello stesso ordine del libro.</p>
+      <h3>Come si usa</h3>
+      <ol>
+        <li>Fai una lezione alla volta. Ogni lezione mostra <b>un passo alla volta</b>: leggi, e passi avanti solo quando hai capito.</li>
+        <li>Molti passi hanno un <b>controllo veloce</b> (una domanda piccola). Finché non rispondi giusto, non si va avanti.</li>
+        <li>Se un passo non è chiaro premi <b>Non ho capito</b>: te lo rispiego in un altro modo.</li>
+        <li>Finita la lezione, leggi le pagine del libro indicate (file 00 nella cartella del 20/11): ritrovi le stesse cose.</li>
+        <li>Dopo le 6 lezioni: videolezione di ripasso, ricette, esercizio guidato ed esercizi del Foglio 4.</li>
+      </ol>
+      <p class="exam">Una lezione richiede circa 10-15 minuti. Meglio due lezioni capite bene che sei di corsa.</p>
+    </section>
+
+
+    <section class="board">
+      <div class="eyebrow">Prima guarda, poi studia</div>
+      <h2>Laboratorio visivo: vedere vettori, Span e sottospazi</h2>
+      <p>Qui le cose del capitolo si vedono e si muovono. Guarda una scena prima della lezione che la usa: ogni lezione ha i pulsanti <b>Prima guarda</b> che ti portano alla scena giusta. Le scene in 3D si girano trascinandole col dito.</p>
+      <div id="vedi-spazi"></div>
     </section>
 
     <section class="board">
+      <div class="eyebrow">Lezione 1 di 6 · libro pp. 43-46</div>
+      <h2>Vettori di R² e di Rⁿ</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>il piano cartesiano dal liceo: un punto è (x, y).</p><div class="vbtns"><button data-vedi="vettore">Prima guarda: il vettore</button><button data-vedi="somma">Prima guarda: la somma</button><button data-vedi="scalare">Prima guarda: i multipli</button></div></div>
+      <div id="lesson-spazi-1"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 43-46.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 2 di 6 · libro pp. 46-50</div>
+      <h2>Che cos'è uno spazio vettoriale</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>la lezione 1, la somma di polinomi dal liceo, le matrici del 13/11.</p><div class="vbtns"><button data-vedi="somma">Prima guarda: la somma</button></div></div>
+      <div id="lesson-spazi-2"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 46-50.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 3 di 6 · libro pp. 50-52</div>
+      <h2>Sottospazi</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le lezioni 1-2 e la retta y = 2x dal liceo.</p><div class="vbtns"><button data-vedi="retta">Prima guarda: la retta y = 2x + c</button><button data-vedi="piano">Prima guarda: il piano con equazione</button></div></div>
+      <div id="lesson-spazi-3"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 50-52.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 4 di 6 · libro pp. 52-54</div>
+      <h2>Combinazioni lineari e Span</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>somma e multipli (lezione 1), sottospazi (lezione 3), i sistemi con Gauss (10/11).</p><div class="vbtns"><button data-vedi="scalare">Prima guarda: Span di un vettore</button><button data-vedi="span2">Prima guarda: Span di due vettori</button><button data-vedi="span3">Prima guarda: tre vettori</button></div></div>
+      <div id="lesson-spazi-4"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 52-54.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 5 di 6 · libro pp. 56-57 e 73-74</div>
+      <h2>Trasposta e matrici speciali</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le matrici del 13/11 e il test del sottospazio (lezione 3).</p><div class="vbtns"><button data-vedi="matrice">Prima guarda: cosa fa una matrice al piano</button><button data-vedi="specchio">Prima guarda: la trasposta come specchio</button><button data-vedi="righecolonne">Prima guarda: righe e colonne</button></div></div>
+      <div id="lesson-spazi-5"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 56-57 e 73-74.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 6 di 6 · libro pp. 60-64</div>
+      <h2>Vettori indipendenti e basi</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>lo Span (lezione 4) e Gauss con i pivot (10/11).</p><div class="vbtns"><button data-vedi="indip">Prima guarda: indipendenti o no</button><button data-vedi="base">Prima guarda: la base</button></div></div>
+      <div id="lesson-spazi-6"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 60-64.</p>
+    </section>
+
+    <div class="divider">— Finite le 6 lezioni: ripasso ed esercizi —</div>
+
+    <section class="board">
       <div class="eyebrow">Videolezione</div>
-      <h2>Rifacciamo tutto, un calcolo alla volta</h2>
+      <h2>Ripasso: rifacciamo tutto, un calcolo alla volta</h2>
       <p>Premi <b>Avvia</b>: sulla lavagna compare un calcolo alla volta e la voce lo spiega. Puoi mettere in pausa, tornare indietro o saltare a una scena. Se la voce non parte, il testo sotto la lavagna dice le stesse cose.</p>
       <div id="video-spazi"></div>
     </section>
@@ -828,6 +1352,253 @@ window.Lav = (function(){
 })();
 </script>
 <script>
+Lav.vedi('vedi-spazi', ['vettore','somma','scalare','span2','retta','piano','span3','indip','base','matrice','specchio','righecolonne']);
+/* Capitolo 1 spiegato da zero: 6 lezioni lente, nell'ordine del libro (pp. 43-64, 73-74). */
+(function(){ const { M } = Lav;
+
+Lav.lesson('spazi', 1, 'Vettori di R² e di Rⁿ', [
+  { h:'Un punto è una coppia di numeri',
+    t:'<p>Questo lo sai dal liceo. Nel piano cartesiano un punto si scrive con <b>due numeri</b> tra parentesi: (x, y).</p><p>Il primo numero, x, dice quanto vai <b>a destra</b> (a sinistra se è negativo). Il secondo, y, dice quanto vai <b>in su</b> (in giù se è negativo).</p><p>Esempio: (3, 1) è il punto 3 a destra e 1 in su rispetto all\'origine (0, 0).</p>',
+    alt:'Pensa a una mappa a quadretti. (3, 1) vuol dire: parti dall\'angolo (0, 0), conta 3 quadretti verso destra, poi 1 quadretto verso l\'alto.',
+    q:{ type:'nums', text:'Il punto (2, 5): di quanto è in su?', labels:['in su di'], a:5 }, ok:'Giusto: il secondo numero, 5, dice quanto è in su.' },
+
+  { h:'Lo stesso punto visto come freccia',
+    t:'<p>Disegna una freccia che parte dall\'origine (0, 0) e arriva nel punto (3, 1). Questa freccia si chiama <b>vettore</b>.</p><p>Punto o freccia, i numeri sono gli stessi: (3, 1). Il libro (p. 44) dice che puoi pensarlo nei due modi, come ti fa comodo.</p>',
+    alt:'Il punto è "dove arrivi". La freccia è "il viaggio dall\'origine fino a lì". Per descriverli bastano gli stessi due numeri.' },
+
+  { h:'Sommare due vettori',
+    t:'<p>Una formica parte da (0, 0). Prima si sposta di (3, 1): 3 a destra, 1 in su. Poi si sposta di (1, 2): 1 a destra, 2 in su. Dove arriva?</p><p>In tutto è andata a destra di 3 + 1 = 4 e in su di 1 + 2 = 3. Arriva in (4, 3).</p><p>Questa è la <b>somma di vettori</b>: sommi i primi numeri tra loro e i secondi numeri tra loro.</p><p class="math">(3, 1) + (1, 2) = (3 + 1, 1 + 2) = (4, 3)</p>',
+    alt:'Non si moltiplica niente e non si mescolano i posti: primo con primo, secondo con secondo. (a, b) + (c, d) = (a + c, b + d).',
+    q:{ type:'nums', text:'(2, 0) + (1, 4) = ( ? , ? )', labels:['primo','secondo'], a:[3,4] }, ok:'Giusto: 2 + 1 = 3 e 0 + 4 = 4, quindi (3, 4).' },
+
+  { h:'Moltiplicare un vettore per un numero',
+    t:'<p>Se la formica fa lo spostamento (3, 1) <b>due volte</b>, va a destra di 3 + 3 = 6 e in su di 1 + 1 = 2. Cioè 2·(3, 1) = (6, 2).</p><p>Regola: moltiplichi <b>ogni</b> numero del vettore per quel numero.</p><p class="math">2·(3, 1) = (2·3, 2·1) = (6, 2)</p><p>La freccia diventa lunga il doppio, nella stessa direzione. Il numero che moltiplica si chiama <b>scalare</b> (p. 46).</p>',
+    alt:'Moltiplicare per 2 vuol dire "fai lo stesso spostamento due volte". Per 3 tre volte. Per 1/2 metà strada.',
+    q:{ type:'nums', text:'3·(1, −2) = ( ? , ? )', labels:['primo','secondo'], a:[3,-6] }, ok:'Giusto: 3·1 = 3 e 3·(−2) = −6.' },
+
+  { h:'Se lo scalare è negativo',
+    t:'<p>−1·(3, 1) = (−1·3, −1·1) = (−3, −1). La freccia ha la stessa lunghezza ma punta dalla parte <b>opposta</b>: si ribalta.</p><p>−2·(3, 1) = (−6, −2): lunga il doppio e ribaltata.</p>',
+    alt:'Il segno meno vuol dire "torna indietro". (3, 1) va a destra e su; (−3, −1) va a sinistra e giù della stessa quantità.',
+    q:{ type:'choice', text:'Quanto fa −2·(1, 1)?', opts:['(2, 2)','(−2, −2)','(−1, −1)'], a:1 }, ok:'Giusto: −2·1 = −2 due volte.' },
+
+  { h:'Con tre numeri: lo spazio R³',
+    t:'<p>Nello spazio un punto ha tre numeri (x, y, z): il terzo dice quanto sei in alto. L\'insieme di tutti questi punti si chiama <b>R³</b>. Quello dei punti del piano si chiama <b>R²</b>.</p><p>Le regole sono identiche, solo con un numero in più:</p><p class="math">(1, 2, 3) + (0, 1, −1) = (1 + 0, 2 + 1, 3 + (−1)) = (1, 3, 2)</p><p class="math">2·(1, 2, 3) = (2·1, 2·2, 2·3) = (2, 4, 6)</p>',
+    alt:'R² = coppie di numeri, R³ = terne di numeri. Somma e prodotto per scalare si fanno sempre posto per posto.',
+    q:{ type:'nums', text:'(1, 0, 2) + (2, 2, 2) = ( ? , ? , ? )', labels:['1°','2°','3°'], a:[3,2,4] }, ok:'Giusto: 1 + 2 = 3, 0 + 2 = 2, 2 + 2 = 4.' },
+
+  { h:'Rⁿ: liste di n numeri',
+    t:'<p>Il libro va oltre: <b>Rⁿ</b> è l\'insieme delle liste di n numeri reali. Per esempio (−1, 5, −2, 5) ha 4 numeri, quindi sta in R⁴.</p><p>R⁴ non si può disegnare (il nostro cervello vede al massimo 3 dimensioni), ma i conti sono gli stessi: posto per posto.</p><p>Il simbolo <b>∈</b> si legge "appartiene a": (−1, 5, −2, 5) ∈ R⁴.</p>',
+    alt:'Il numero piccolo in alto (², ³, ⁴, ⁿ) conta quanti numeri ci sono nella lista. Tutto qui.',
+    q:{ type:'choice', text:'(1, 2, 3, 4) ∈ ?', opts:['R²','R³','R⁴'], a:2 }, ok:'Giusto: 4 numeri, quindi R⁴.' },
+
+  { h:'Il vettore zero',
+    t:'<p>Il vettore con tutti zeri, (0, 0) in R² o (0, 0, 0) in R³, è l\'<b>origine</b>. Si scrive anche solo 0.</p><p>Sommarlo non cambia niente: (5, −3) + (0, 0) = (5 + 0, −3 + 0) = (5, −3). È come lo 0 tra i numeri.</p><p>E il vettore −v ha tutti i segni cambiati: v + (−v) = 0. Esempio: (5, −3) + (−5, 3) = (0, 0).</p>',
+    alt:'Lo spostamento (0, 0) vuol dire "stai fermo". Fermarsi non cambia dove arrivi.',
+    q:{ type:'nums', text:'(4, −1) + ( ? , ? ) = (0, 0)', labels:['primo','secondo'], a:[-4,1] }, ok:'Giusto: (4, −1) + (−4, 1) = (0, 0).' },
+
+  { h:'Riassunto della lezione 1',
+    t:'<ul><li>Un vettore di Rⁿ è una lista di n numeri, per esempio (3, 1) ∈ R².</li><li>Si sommano posto per posto: (3, 1) + (1, 2) = (4, 3).</li><li>Si moltiplicano per un numero (scalare) posto per posto: 2·(3, 1) = (6, 2).</li><li>Lo zero è (0, …, 0).</li></ul><p>Queste due operazioni, <b>somma</b> e <b>prodotto per scalare</b>, sono il cuore di tutto il capitolo.</p>' }
+]);
+
+Lav.lesson('spazi', 2, 'Che cos\'è uno spazio vettoriale', [
+  { h:'Sommare due polinomi',
+    t:'<p>Dal liceo sai sommare due polinomi: sommi i termini dello stesso grado.</p><p class="math">(x² + 2x − 3) + (2x² − x + 1)</p><p>x² + 2x² = 3x², &nbsp; 2x − x = x, &nbsp; −3 + 1 = −2.</p><p class="math">= 3x² + x − 2</p>',
+    alt:'Metti in colonna i termini simili: x² con x², x con x, numeri con numeri. Poi somma ogni colonna.',
+    q:{ type:'nums', text:'(x² + 1) + (3x² + 4): coefficiente di x² e termine noto?', labels:['x²','numero'], a:[4,5] }, ok:'Giusto: 1 + 3 = 4 e 1 + 4 = 5, cioè 4x² + 5.' },
+
+  { h:'Un polinomio è una lista di numeri',
+    t:'<p>Scrivi solo i coefficienti, in ordine: prima x², poi x, poi il numero.</p><p>x² + 2x − 3 → (1, 2, −3). &nbsp; 2x² − x + 1 → (2, −1, 1).</p><p>Ora somma come vettori della lezione 1:</p><p class="math">(1, 2, −3) + (2, −1, 1) = (1 + 2, 2 + (−1), −3 + 1) = (3, 1, −2)</p><p>(3, 1, −2) → 3x² + x − 2. <b>È lo stesso risultato</b> del passo 1.</p>',
+    alt:'Un polinomio di grado 2 è fatto da tre numeri. Sommarli è sommare tre numeri con tre numeri, posto per posto: esattamente come in R³.',
+    q:{ type:'nums', text:'Coefficienti di 4x² − 5 (attento: manca il termine con x)', labels:['x²','x','numero'], a:[4,0,-5] }, ok:'Giusto: il termine con x manca, quindi il suo coefficiente è 0. (4, 0, −5).' },
+
+  { h:'Polinomio per un numero',
+    t:'<p class="math">3·(x² − 2) = 3x² − 6</p><p>Con i coefficienti: x² − 2 → (1, 0, −2), e 3·(1, 0, −2) = (3·1, 3·0, 3·(−2)) = (3, 0, −6) → 3x² − 6. Di nuovo uguale.</p>',
+    q:{ type:'nums', text:'2·(x² + x): coefficienti?', labels:['x²','x','numero'], a:[2,2,0] }, ok:'Giusto: 2x² + 2x, cioè (2, 2, 0).' },
+
+  { h:'Le matrici fanno lo stesso',
+    t:'<p>Le matrici le hai viste il 13/11. Due matrici della stessa taglia si sommano posto per posto, proprio come i vettori, solo che i numeri sono in tabella invece che in fila (p. 50).</p><p class="math">'+M([[1,2],[3,4]])+' + '+M([[0,1],[1,0]])+' = '+M([['1 + 0','2 + 1'],['3 + 1','4 + 0']])+' = '+M([[1,3],[4,4]])+'</p><p>E per un numero: 2·'+M([[1,2],[3,4]])+' = '+M([[2,4],[6,8]])+'.</p>',
+    alt:'Una matrice 2 × 2 sono 4 numeri. Scritti in fila sarebbero un vettore di R⁴: le operazioni sono le stesse.',
+    q:{ type:'nums', text:M([[1,0],[2,5]])+' + '+M([[3,1],['−2',0]])+': quanto vale il numero in basso a sinistra?', labels:['basso a sinistra'], a:0 }, ok:'Giusto: 2 + (−2) = 0.' },
+
+  { h:'L\'idea nuova: lo spazio vettoriale',
+    t:'<p>Frecce, polinomi, matrici: oggetti diversi, ma con le <b>stesse due operazioni</b>, somma e prodotto per un numero, e le stesse regole (c\'è lo zero, puoi scambiare l\'ordine della somma, ecc.).</p><p>Un insieme di oggetti così si chiama <b>spazio vettoriale</b>, e i suoi oggetti si chiamano <b>vettori</b>, anche quando sono polinomi o matrici (p. 47).</p>',
+    alt:'"Vettore" nel corso non vuol dire più solo "freccia". Vuol dire: qualcosa che puoi sommare con un altro dello stesso tipo e moltiplicare per un numero.',
+    q:{ type:'choice', text:'In questo corso "vettore" vuol dire:', opts:['solo una freccia','un oggetto che si somma e si moltiplica per un numero','solo una lista di numeri'], a:1 }, ok:'Giusto. Frecce, liste, polinomi e matrici sono tutti vettori.' },
+
+  { h:'Perché conviene',
+    t:'<p>Se dimostri una regola usando solo somma e prodotto per numero, quella regola vale <b>insieme</b> per frecce, polinomi, matrici e funzioni. La impari una volta sola.</p><p>I quattro esempi del libro (pp. 47-50): Kⁿ (liste di n numeri), K[x] (polinomi), F(X, K) (funzioni), M(m, n, K) (matrici m × n).</p>' },
+
+  { h:'Che cos\'è K',
+    t:'<p>K è l\'insieme dei numeri per cui puoi moltiplicare: si chiama <b>campo</b>. Nel corso è quasi sempre R, a volte C (i complessi).</p><p>Campo vuol dire: puoi fare + − × ÷ (tranne dividere per 0). Gli interi Z non sono un campo, perché 1 ÷ 2 = 1/2 non è un intero.</p>',
+    alt:'Quando leggi K, pensa "R". Il libro scrive K solo per dire che vale anche con altri numeri.',
+    q:{ type:'choice', text:'Q, i numeri razionali (le frazioni), è un campo?', opts:['Sì: frazione diviso frazione (non zero) è ancora una frazione','No'], a:0 }, ok:'Giusto: per esempio (1/2) ÷ (3/4) = 4/6 = 2/3, ancora una frazione.' },
+
+  { h:'Le 5 regole (assiomi), una per una',
+    t:'<p>A p. 47 il libro dice: V è uno spazio vettoriale se somma e prodotto per scalare rispettano 5 regole. Le vedi qui con v = (3, 1), w = (1, 2) di R². Non c\'è niente di nuovo: sono le regole dei numeri che usi da sempre, applicate posto per posto.</p>'
+      +'<p><b>Regola 1 · La somma funziona come tra numeri.</b> Dentro ci sono quattro cose:</p>'
+      +'<p>a) L\'ordine non conta: (3, 1) + (1, 2) = (4, 3) e (1, 2) + (3, 1) = (4, 3).</p>'
+      +'<p>b) Le parentesi non contano: ((1, 0) + (0, 1)) + (2, 2) = (1, 1) + (2, 2) = (3, 3), e (1, 0) + ((0, 1) + (2, 2)) = (1, 0) + (2, 3) = (3, 3).</p>'
+      +'<p>c) C\'è lo zero: (3, 1) + (0, 0) = (3, 1).</p>'
+      +'<p>d) Ogni vettore ha l\'opposto: (3, 1) + (−3, −1) = (0, 0).</p>'
+      +'<p><b>Regola 2 · λ·(v + w) = λ·v + λ·w</b> (il numero si distribuisce sui vettori). 2·((3, 1) + (1, 2)) = 2·(4, 3) = (8, 6). E 2·(3, 1) + 2·(1, 2) = (6, 2) + (2, 4) = (8, 6). Uguali.</p>'
+      +'<p><b>Regola 3 · (λ + μ)·v = λ·v + μ·v</b> (il vettore si distribuisce sui numeri). (2 + 3)·(1, 2) = 5·(1, 2) = (5, 10). E 2·(1, 2) + 3·(1, 2) = (2, 4) + (3, 6) = (5, 10). Uguali.</p>'
+      +'<p><b>Regola 4 · (λ·μ)·v = λ·(μ·v)</b> (moltiplicare per 6 è come moltiplicare per 3 e poi per 2). (2·3)·(1, 2) = 6·(1, 2) = (6, 12). E 2·(3·(1, 2)) = 2·(3, 6) = (6, 12). Uguali.</p>'
+      +'<p><b>Regola 5 · 1·v = v</b> (moltiplicare per 1 non cambia niente). 1·(3, 1) = (3, 1).</p>'
+      +'<p><span class="why easy">perché: facile</span> Valgono in R² perché valgono per ogni singolo numero: 2·(3 + 1) = 2·3 + 2·1, e così via, posto per posto.</p>'
+      +'<p><b>Vanno sapute?</b> Basta l\'idea: "somma e prodotto per numero si comportano come con i numeri". Non c\'è da impararle a memoria parola per parola, e all\'esame non si chiede di verificarle tutte. Quello che si chiede sempre è il test del sottospazio, che vedi nella lezione 3.</p>',
+    alt:'Le 5 regole dicono solo: "con i vettori puoi fare i conti come con i numeri". Puoi cambiare l\'ordine della somma, mettere le parentesi dove vuoi, c\'è lo zero, c\'è l\'opposto, puoi distribuire le moltiplicazioni, e moltiplicare per 1 non fa niente.',
+    q:{ type:'nums', text:'Regola 3 con i numeri: (1 + 2)·(2, 1) = 1·(2, 1) + 2·(2, 1) = ( ? , ? )', labels:['primo','secondo'], a:[6,3] }, ok:'Giusto: da una parte 3·(2, 1) = (6, 3), dall\'altra (2, 1) + (4, 2) = (6, 3).' },
+
+  { h:'Lo zero di ogni spazio',
+    t:'<p>La regola 1c dice che ogni spazio ha il suo <b>zero</b>. In R² è (0, 0). Nei polinomi è il polinomio 0. Nelle matrici 2 × 2 è la matrice con tutti zeri.</p>',
+    q:{ type:'choice', text:'Lo zero di M(2, 2, R), le matrici 2 × 2:', opts:['il numero 0', M([[0,0],[0,0]]), M([[1,0],[0,1]])], a:1 }, ok:'Giusto: la matrice di tutti zeri. (1, 0, 0, 1) è l\'identità, che è un\'altra cosa.' },
+
+  { h:'Riassunto della lezione 2',
+    t:'<ul><li>Spazio vettoriale = insieme di oggetti che si sommano e si moltiplicano per numeri, con le regole solite.</li><li>Esempi: Rⁿ, polinomi, matrici, funzioni.</li><li>K = i numeri usati (quasi sempre R).</li><li>Le 5 regole: con i vettori fai i conti come con i numeri (basta l\'idea).</li><li>Ogni spazio ha il suo zero.</li></ul>' }
+]);
+
+Lav.lesson('spazi', 3, 'Sottospazi', [
+  { h:'Un pezzo di R²',
+    t:'<p>Prendi solo i punti di R² con <b>y = 2x</b> (la retta del liceo). Chiamo W questo insieme. Alcuni suoi punti: (0, 0), (1, 2), (2, 4), (−1, −2). In ognuno il secondo numero è il doppio del primo.</p><p>W è un <b>sottoinsieme</b> di R²: alcuni vettori di R², non tutti. Si scrive W ⊆ R².</p>',
+    alt:'Per sapere se un punto (a, b) sta in W, controlla se b = 2·a.',
+    q:{ type:'choice', text:'(3, 6) sta in W = {y = 2x}?', opts:['Sì','No'], a:0 }, ok:'Giusto: 6 = 2·3.' },
+
+  { h:'La domanda: con le operazioni resto dentro?',
+    t:'<p>Sommo due punti di W: (1, 2) + (2, 4) = (1 + 2, 2 + 4) = (3, 6). Controllo: 6 = 2·3, sì, sono ancora in W.</p><p>Moltiplico un punto di W: 5·(1, 2) = (5, 10). Controllo: 10 = 2·5, sì, ancora in W.</p><p>Sembra che con somma e prodotto per numero <b>non si esca mai</b> da W.</p>',
+    q:{ type:'nums', text:'(−1, −2) + (2, 4) = ( ? , ? )', labels:['primo','secondo'], a:[1,2] }, ok:'Giusto: (1, 2), e 2 = 2·1: ancora in W.' },
+
+  { h:'La definizione di sottospazio',
+    t:'<p>W ⊆ V è un <b>sottospazio</b> se valgono tre cose (p. 50):</p><ol><li><b>0 ∈ W</b>: lo zero sta in W.</li><li>Se v e w stanno in W, anche <b>v + w</b> sta in W.</li><li>Se v sta in W e λ è un numero, anche <b>λ·v</b> sta in W.</li></ol><p>Detto semplice: dentro W puoi sommare e moltiplicare senza mai uscire. Così W è a sua volta uno spazio vettoriale, più piccolo.</p>',
+    alt:'Pensa a W come a una stanza: un sottospazio è una stanza dalla quale somme e multipli non ti fanno mai uscire, e che contiene l\'origine.' },
+
+  { h:'Dimostro che y = 2x è un sottospazio',
+    t:'<p>Prima con esempi, ora per <b>tutti</b> i punti. Un punto qualsiasi di W è (a, 2a).</p><p>① Zero: (0, 0) ha 0 = 2·0. ✓</p><p>② Somma: (a, 2a) + (b, 2b) = (a + b, 2a + 2b) = (a + b, 2·(a + b)). Il secondo è il doppio del primo. ✓</p><p>③ Multiplo: λ·(a, 2a) = (λa, λ·2a) = (λa, 2·(λa)). Il secondo è il doppio del primo. ✓</p><p>Quindi W è un sottospazio di R².</p>',
+    alt:'Nel passo ② ho solo raccolto il 2: 2a + 2b = 2·(a + b). Nel passo ③ ho solo cambiato l\'ordine del prodotto: λ·2a = 2·λa.',
+    q:{ type:'choice', text:'−3·(1, 2) = (−3, −6). Sta in W?', opts:['Sì, −6 = 2·(−3)','No'], a:0 }, ok:'Giusto.' },
+
+  { h:'Ora la retta y = 2x + 1',
+    t:'<p>Chiamo U = {(x, y) ∈ R² : y = 2x + 1}. È parallela a W, ma più in alto di 1.</p><p>Controllo lo zero: metto x = 0 e y = 0. Viene 0 = 2·0 + 1, cioè 0 = 1: <b>falso</b>.</p><p>Lo zero non sta in U, quindi la regola ① è falsa: <b>U non è un sottospazio</b>. Ho già finito.</p><p>Il libro lo dice a p. 52: una retta che non passa per l\'origine non è un sottospazio.</p>',
+    q:{ type:'choice', text:'U = {y = 2x + 1} contiene (0, 0)?', opts:['Sì','No'], a:1 }, ok:'Giusto: 0 ≠ 1.' },
+
+  { h:'Attenzione: lo zero non basta',
+    t:'<p>Prendi gli assi: Z = {(x, y) ∈ R² : x·y = 0}. Contiene (0, 0), perché 0·0 = 0.</p><p>Contiene (1, 0), perché 1·0 = 0, e (0, 1), perché 0·1 = 0.</p><p>Ma la loro somma (1, 0) + (0, 1) = (1, 1) dà 1·1 = 1 ≠ 0: <b>non sta in Z</b>. La regola ② è falsa: Z non è un sottospazio.</p><p>Trucco: <b>prima prova lo zero</b>. Se manca, è no. Se c\'è, devi controllare anche ② e ③.</p>',
+    alt:'Un solo esempio che non funziona (si chiama controesempio) basta per dire "no". Per dire "sì" invece devi controllare per tutti i vettori, come al passo 4.',
+    q:{ type:'choice', text:'{(x, y) ∈ R² : x·y = 0} è un sottospazio?', opts:['Sì, contiene lo zero','No: (1, 0) + (0, 1) esce'], a:1 }, ok:'Giusto.' },
+
+  { h:'La scorciatoia: sistemi omogenei',
+    t:'<p>Un sistema si dice <b>omogeneo</b> se a destra ha tutti zeri, per esempio x + y − z = 0.</p><p>Le soluzioni di un sistema omogeneo sono <b>sempre</b> un sottospazio (Prop. 2.2.2, p. 51). <span class="why easy">perché: facile</span></p><p>① (0, 0, 0): 0 + 0 − 0 = 0 ✓. &nbsp; ② Se due vettori danno 0, la somma dà 0 + 0 = 0 ✓. &nbsp; ③ Se un vettore dà 0, λ volte dà λ·0 = 0 ✓.</p><p>Se invece a destra c\'è un numero diverso da 0 (come y = 2x + 1), lo zero non è soluzione: no.</p>',
+    q:{ type:'choice', text:'Quale di questi è un sottospazio di R³?', opts:['{x + y = 2z}','{x + y = 2}','{x² = y}'], a:0 }, ok:'Giusto: x + y − 2z = 0 è omogenea. x + y = 2 non contiene lo zero; x² non è lineare (prova (1, 1, 0) e 2·(1, 1, 0)).' },
+
+  { h:'Riassunto della lezione 3',
+    t:'<ul><li>Sottospazio: contiene 0, chiuso per somma, chiuso per multipli.</li><li>Prima prova lo zero: se manca, è no.</li><li>Equazioni lineari con tutti = 0 ⇒ sempre sì.</li><li>Per dire no basta un controesempio.</li><li>Ogni V ha sempre i sottospazi {0} e V (p. 51).</li></ul>' }
+]);
+
+Lav.lesson('spazi', 4, 'Combinazioni lineari e Span', [
+  { h:'Costruire con due mattoni',
+    t:'<p>Hai due vettori di R³: v₁ = (1, 0, 0) e v₂ = (0, 1, 0). Puoi moltiplicarli per numeri e sommarli. Riesci a costruire (2, 3, 0)?</p><p>Prova: 2·v₁ + 3·v₂ = 2·(1, 0, 0) + 3·(0, 1, 0) = (2, 0, 0) + (0, 3, 0) = (2, 3, 0). Sì.</p><p>Un vettore costruito così, λ₁·v₁ + λ₂·v₂, si chiama <b>combinazione lineare</b> di v₁ e v₂ (p. 52).</p>',
+    alt:'Combinazione lineare = "un po\' di v₁ più un po\' di v₂". I numeri λ₁ e λ₂ dicono quanto di ognuno.',
+    q:{ type:'nums', text:'4·v₁ + (−1)·v₂ = ( ? , ? , ? )', labels:['1°','2°','3°'], a:[4,-1,0] }, ok:'Giusto: (4, 0, 0) + (0, −1, 0) = (4, −1, 0).' },
+
+  { h:'Che cosa si costruisce, in generale',
+    t:'<p>Con numeri qualsiasi λ₁, λ₂:</p><p class="math">λ₁·(1, 0, 0) + λ₂·(0, 1, 0) = (λ₁, 0, 0) + (0, λ₂, 0) = (λ₁, λ₂, 0)</p><p>I primi due numeri li scegli come vuoi. Il terzo è <b>sempre 0</b>.</p>' },
+
+  { h:'(1, 1, 1) si può costruire?',
+    t:'<p>Dovrebbe essere (λ₁, λ₂, 0) = (1, 1, 1). Il terzo numero dovrebbe essere 0 e anche 1: impossibile.</p><p>Quindi (1, 1, 1) <b>non</b> si costruisce con v₁ e v₂.</p>',
+    q:{ type:'choice', text:'(5, −2, 0) si costruisce con v₁ e v₂?', opts:['Sì: 5·v₁ + (−2)·v₂','No'], a:0 }, ok:'Giusto: il terzo numero è 0.' },
+
+  { h:'Lo Span',
+    t:'<p>L\'insieme di <b>tutto</b> quello che costruisci con v₁, …, v<sub>k</sub> si chiama <b>Span(v₁, …, v<sub>k</sub>)</b>, o "sottospazio generato" (p. 53).</p><p class="math">Span(v₁, …, v<sub>k</sub>) = { λ₁·v₁ + … + λ<sub>k</sub>·v<sub>k</sub> : λ₁, …, λ<sub>k</sub> ∈ K }</p><p>Nel nostro esempio Span((1, 0, 0), (0, 1, 0)) = tutti i (λ₁, λ₂, 0) = il piano "pavimento" z = 0.</p>',
+    alt:'Span = "tutti i vettori che riesco a fare con questi mattoni". Una lista corta di vettori descrive un insieme infinito.' },
+
+  { h:'Lo Span è sempre un sottospazio',
+    t:'<p>Prop. 2.2.4 (p. 53). <span class="why easy">perché: facile</span></p><p>① 0 = 0·v₁ + 0·v₂: ci sta. ② Sommando due combinazioni ottieni una combinazione: (2·v₁ + 3·v₂) + (4·v₁ − 1·v₂) = (2 + 4)·v₁ + (3 − 1)·v₂ = 6·v₁ + 2·v₂. ③ Un multiplo di una combinazione è una combinazione: 5·(2·v₁ + 3·v₂) = 10·v₁ + 15·v₂.</p>',
+    q:{ type:'nums', text:'(2·v₁ + 3·v₂) + (1·v₁ + 1·v₂) = ?·v₁ + ?·v₂', labels:['v₁','v₂'], a:[3,4] }, ok:'Giusto: 2 + 1 = 3 e 3 + 1 = 4.' },
+
+  { h:'Lo Span di un vettore solo',
+    t:'<p>Span((1, 2)) = tutti i t·(1, 2) = tutti i (t, 2t), con t numero qualsiasi.</p><p>Il secondo numero è il doppio del primo: è la retta <b>y = 2x</b> della lezione 3! (p. 54)</p>',
+    q:{ type:'nums', text:'Con t = −2: t·(1, 2) = ( ? , ? )', labels:['primo','secondo'], a:[-2,-4] }, ok:'Giusto: (−2, −4), e −4 = 2·(−2).' },
+
+  { h:'Quando non si vede a occhio: un sistema',
+    t:'<p>(3, 5) sta in Span((1, 1), (1, 2))? Cerco due numeri a, b con a·(1, 1) + b·(1, 2) = (3, 5).</p><p>A sinistra: (a, a) + (b, 2b) = (a + b, a + 2b). Uguaglio posto per posto: <b>a + b = 3</b> e <b>a + 2b = 5</b>.</p><p>Tolgo la prima dalla seconda: (a + 2b) − (a + b) = 5 − 3, cioè b = 2. Poi a = 3 − b = 3 − 2 = 1.</p><p>Verifica: 1·(1, 1) + 2·(1, 2) = (1 + 2, 1 + 4) = (3, 5) ✓. Sì, ci sta.</p><p>Se il sistema non avesse soluzioni, il vettore <b>non</b> starebbe nello Span.</p>',
+    alt:'"Sta nello Span?" vuol dire "esistono i numeri a, b?". Trovare numeri incogniti = risolvere un sistema, cosa che sai già fare (10/11).',
+    q:{ type:'nums', text:'(4, 6) = a·(1, 1) + b·(1, 2). Trova a e b.', labels:['a','b'], a:[2,2] }, ok:'Giusto: a + b = 4, a + 2b = 6, quindi b = 2 e a = 2. Verifica: (2 + 2, 2 + 4) = (4, 6).' },
+
+  { h:'Due modi di scrivere un sottospazio',
+    t:'<p>Il piano z = 0 si può scrivere con un\'<b>equazione</b> (forma cartesiana): {z = 0}. Oppure come <b>Span</b> (forma parametrica): Span((1, 0, 0), (0, 1, 0)). È lo stesso insieme (p. 54).</p><p>Da equazione a Span: x + y − z = 0 ⇒ z = x + y ⇒ (x, y, z) = (x, y, x + y) = (x, 0, x) + (0, y, y) = x·(1, 0, 1) + y·(0, 1, 1). Quindi è Span((1, 0, 1), (0, 1, 1)).</p>',
+    q:{ type:'choice', text:'{z = 0} in R³ è uguale a:', opts:['Span((1, 0, 0), (0, 1, 0))','Span((0, 0, 1))','Span((1, 1, 1))'], a:0 }, ok:'Giusto: sono tutti i (λ₁, λ₂, 0).' },
+
+  { h:'Riassunto della lezione 4',
+    t:'<ul><li>Combinazione lineare: λ₁·v₁ + … + λ<sub>k</sub>·v<sub>k</sub>.</li><li>Span = tutte le combinazioni lineari. È sempre un sottospazio.</li><li>"w sta nello Span?" ⇒ scrivi il sistema e risolvilo.</li><li>Un sottospazio si scrive con equazioni oppure come Span.</li></ul>' }
+]);
+
+Lav.lesson('spazi', 5, 'Trasposta e matrici speciali', [
+  { h:'La diagonale principale',
+    t:'<p>In una matrice quadrata (stesso numero di righe e colonne) la <b>diagonale principale</b> sono i numeri da in alto a sinistra a in basso a destra (p. 56).</p><p>In '+M([[1,2],[3,4]])+' la diagonale è 1 e 4.</p>',
+    q:{ type:'choice', text:'La diagonale di '+M([[5,0,1],[2,7,3],[4,6,9]])+' è:', opts:['5, 7, 9','1, 7, 4','5, 2, 4'], a:0 }, ok:'Giusto.' },
+
+  { h:'La trasposta',
+    t:'<p>La trasposta <sup>t</sup>A si ottiene <b>scambiando righe e colonne</b>: la prima riga diventa la prima colonna, la seconda riga la seconda colonna (p. 73).</p><p class="math">A = '+M([[1,2,3],[4,5,6]])+' &nbsp; ⇒ &nbsp; <sup>t</sup>A = '+M([[1,4],[2,5],[3,6]])+'</p><p>A è 2 × 3 (2 righe, 3 colonne), <sup>t</sup>A è 3 × 2.</p>',
+    alt:'Leggi la prima riga di A, 1 2 3, e scrivila in verticale: è la prima colonna di <sup>t</sup>A. Poi fai lo stesso con la seconda riga.',
+    q:{ type:'nums', text:'A = '+M([[2,1],['−1',0],[5,7]])+'. Prima riga di <sup>t</sup>A?', labels:['1°','2°','3°'], a:[2,-1,5] }, ok:'Giusto: la prima colonna di A, 2, −1, 5, diventa la prima riga.' },
+
+  { h:'Simmetrica',
+    t:'<p>A è <b>simmetrica</b> se <sup>t</sup>A = A: è "a specchio" rispetto alla diagonale. Il numero in riga 1 colonna 2 è uguale a quello in riga 2 colonna 1, e così via.</p><p>Esempio: '+M([[1,7],[7,3]])+'. Il 7 sopra la diagonale è uguale al 7 sotto.</p>',
+    q:{ type:'choice', text:'Quale è simmetrica?', opts:[M([[1,2],[3,1]]), M([[0,5],[5,2]])], a:1 }, ok:'Giusto: sopra la diagonale c\'è 5 e sotto c\'è 5. Nella prima invece 2 ≠ 3.' },
+
+  { h:'Antisimmetrica, diagonale, triangolare',
+    t:'<p><b>Antisimmetrica</b>: <sup>t</sup>A = −A, cioè il numero sotto la diagonale è l\'opposto di quello sopra. Esempio '+M([[0,1],['−1',0]])+'. Sulla diagonale ci sono solo 0: un numero a uguale al suo opposto −a dà 2a = 0, quindi a = 0.</p><p><b>Diagonale</b>: tutti 0 fuori dalla diagonale, es. '+M([[2,0],[0,'−1']])+'. <b>Triangolare superiore</b>: tutti 0 sotto la diagonale, es. '+M([[1,9],[0,2]])+'. <b>Inferiore</b>: tutti 0 sopra.</p>' },
+
+  { h:'Le simmetriche sono un sottospazio',
+    t:'<p>Uso il test della lezione 3 sulle matrici 2 × 2 simmetriche (p. 56).</p><p>① La matrice tutta 0 è simmetrica ✓.</p><p>② Somma: '+M([[1,7],[7,3]])+' + '+M([[0,2],[2,5]])+' = '+M([[1,9],[9,8]])+': il 9 sopra è uguale al 9 sotto ✓.</p><p>③ Multiplo: 3·'+M([[1,7],[7,3]])+' = '+M([[3,21],[21,9]])+' ✓.</p>',
+    q:{ type:'choice', text:'Le matrici simmetriche n × n sono un sottospazio di M(n, n)?', opts:['Sì','No'], a:0 }, ok:'Giusto. Allo stesso modo lo sono diagonali, triangolari e antisimmetriche (Prop. 2.2.10).' },
+
+  { h:'Ogni matrice = simmetrica + antisimmetrica',
+    t:'<p>Trucco di p. 74, fatto anche nella lezione 8. A = '+M([[1,2],[0,3]])+', <sup>t</sup>A = '+M([[1,0],[2,3]])+'.</p><p>S = (A + <sup>t</sup>A)/2: A + <sup>t</sup>A = '+M([['1 + 1','2 + 0'],['0 + 2','3 + 3']])+' = '+M([[2,2],[2,6]])+', diviso 2 = '+M([[1,1],[1,3]])+' (simmetrica).</p><p>N = (A − <sup>t</sup>A)/2: A − <sup>t</sup>A = '+M([['1 − 1','2 − 0'],['0 − 2','3 − 3']])+' = '+M([[0,2],['−2',0]])+', diviso 2 = '+M([[0,1],['−1',0]])+' (antisimmetrica).</p><p>Verifica: S + N = '+M([['1 + 0','1 + 1'],['1 − 1','3 + 0']])+' = '+M([[1,2],[0,3]])+' = A ✓.</p>',
+    q:{ type:'nums', text:'A = '+M([[4,6],[2,1]])+'. Il numero in alto a destra di S = (A + <sup>t</sup>A)/2?', labels:['in alto a destra'], a:4 }, ok:'Giusto: (6 + 2)/2 = 8/2 = 4.' },
+
+  { h:'Riassunto della lezione 5',
+    t:'<ul><li><sup>t</sup>A: righe ↔ colonne.</li><li>Simmetrica: <sup>t</sup>A = A. Antisimmetrica: <sup>t</sup>A = −A.</li><li>Simmetriche, antisimmetriche, diagonali, triangolari sono sottospazi.</li><li>A = (A + <sup>t</sup>A)/2 + (A − <sup>t</sup>A)/2.</li><li><span class="why mem">a memoria</span> <sup>t</sup>(A·B) = <sup>t</sup>B·<sup>t</sup>A: l\'ordine si inverte.</li></ul>' }
+]);
+
+Lav.lesson('spazi', 6, 'Vettori indipendenti e basi', [
+  { h:'Un vettore di troppo',
+    t:'<p>Span((1, 0), (0, 1), (1, 1)) è tutto R². Ma (1, 1) = (1, 0) + (0, 1): lo costruisci già con gli altri due. Non aggiunge niente, è <b>di troppo</b>.</p><p>Vettori in cui uno è costruibile con gli altri si dicono <b>linearmente dipendenti</b> (p. 60).</p>',
+    alt:'Se un mattone si può fare incollando gli altri mattoni, non ti serve: puoi buttarlo e costruisci le stesse cose.' },
+
+  { h:'La definizione con lo zero',
+    t:'<p>Porto tutto a sinistra: (1, 0) + (0, 1) − (1, 1) = (1 + 0 − 1, 0 + 1 − 1) = (0, 0).</p><p>Ho una combinazione con numeri <b>non tutti zero</b> (1, 1, −1) che fa 0. Questa è la definizione del libro:</p><p><b>v₁, …, v<sub>k</sub> sono dipendenti</b> se λ₁·v₁ + … + λ<sub>k</sub>·v<sub>k</sub> = 0 con λ non tutti nulli.</p>',
+    q:{ type:'nums', text:'2·(1, 2) − 1·(2, 4) = ( ? , ? )', labels:['primo','secondo'], a:[0,0] }, ok:'Giusto: (2 − 2, 4 − 4) = (0, 0), con numeri 2 e −1 non nulli: (1, 2) e (2, 4) sono dipendenti.' },
+
+  { h:'Indipendenti',
+    t:'<p>Sono <b>indipendenti</b> se l\'unico modo di fare 0 è con tutti i numeri uguali a 0.</p><p>Esempio (1, 0) e (0, 1): λ₁·(1, 0) + λ₂·(0, 1) = (λ₁, λ₂). Perché sia (0, 0) serve λ₁ = 0 e λ₂ = 0. Nessun altro modo: <b>indipendenti</b>.</p>',
+    alt:'Indipendenti = nessuno è di troppo, nessuno si costruisce con gli altri.' },
+
+  { h:'Con due vettori è facile',
+    t:'<p>Due vettori sono dipendenti esattamente quando <b>uno è multiplo dell\'altro</b> (p. 60).</p><p>(1, 2) e (3, 6): (3, 6) = 3·(1, 2), dipendenti. (1, 2) e (2, 1): per passare da 1 a 2 moltiplichi per 2, ma 2·2 = 4 ≠ 1: non sono multipli, indipendenti.</p>',
+    q:{ type:'choice', text:'(2, −1) e (−4, 2) sono:', opts:['dipendenti: (−4, 2) = −2·(2, −1)','indipendenti'], a:0 }, ok:'Giusto: −2·2 = −4 e −2·(−1) = 2.' },
+
+  { h:'Con tre vettori non si vede a occhio',
+    t:'<p>v₁ = (1, 1, 0), v₂ = (0, 1, 1), v₃ = (1, 0, −1) (p. 61). A coppie non sono multipli. Eppure:</p><p class="math">v₁ − v₂ − v₃ = (1 − 0 − 1, 1 − 1 − 0, 0 − 1 − (−1)) = (0, 0, 0)</p><p>Sono dipendenti. Serve un metodo sicuro.</p>' },
+
+  { h:'Il metodo: colonne e Gauss',
+    t:'<p>Metti i vettori come <b>colonne</b> di una matrice e fai Gauss (lo sai dal 10/11). Conta i <b>pivot</b>. Se i pivot sono tanti quanti i vettori: indipendenti. Se sono meno: dipendenti.</p><p>(1, 2) e (3, 6): '+M([[1,3],[2,6]])+'. R2 ← R2 − 2·R1: (2 − 2·1, 6 − 2·3) = (0, 0). Resta '+M([[1,3],[0,0]])+': 1 pivot, 2 vettori ⇒ dipendenti.</p>',
+    alt:'Un pivot è il primo numero non zero di una riga dopo Gauss. Ogni pivot è "una direzione davvero nuova".',
+    q:{ type:'nums', text:'(1, 2) e (0, 1): '+M([[1,0],[2,1]])+'. Dopo R2 ← R2 − 2·R1, quanti pivot?', labels:['pivot'], a:2 }, ok:'Giusto: R2 diventa (0, 1). Due pivot, due vettori: indipendenti.' },
+
+  { h:'Base',
+    t:'<p>Dei vettori sono <b>generatori</b> di V se il loro Span è tutto V. Sono una <b>base</b> se sono generatori <b>e</b> indipendenti: bastano per arrivare ovunque e nessuno è di troppo.</p><p>Esempio: e₁ = (1, 0), e₂ = (0, 1) sono la <b>base canonica</b> di R². Ogni (x, y) = x·e₁ + y·e₂, per esempio (3, 5) = 3·(1, 0) + 5·(0, 1).</p>',
+    q:{ type:'choice', text:'(1, 0), (0, 1), (1, 1) sono una base di R²?', opts:['Sì','No: generano, ma (1, 1) è di troppo'], a:1 }, ok:'Giusto: non sono indipendenti.' },
+
+  { h:'In una base, un solo modo',
+    t:'<p>Con una base, ogni vettore si scrive in <b>un solo modo</b>. Con la base (1, 1), (1, 2), nella lezione 4 abbiamo trovato (3, 5) = 1·(1, 1) + 2·(1, 2), e non c\'è un\'altra coppia di numeri che funzioni (il sistema aveva una sola soluzione).</p><p>I numeri 1 e 2 si chiamano <b>coordinate</b> di (3, 5) in quella base (lo vedi meglio nel capitolo 3).</p>' },
+
+  { h:'Riassunto della lezione 6',
+    t:'<ul><li>Dipendenti: c\'è una combinazione = 0 con numeri non tutti nulli (uno è di troppo).</li><li>Due vettori: dipendenti ⇔ multipli.</li><li>Metodo: vettori in colonna, Gauss, numero di pivot = numero di vettori ⇔ indipendenti.</li><li>Base = generatori + indipendenti.</li></ul><p>Ora sei pronto per le ricette, il guidato e gli esercizi più sotto.</p>' }
+]);
+
+})();
+</script>
+<script>
 Lav.video('spazi', 'vid-spazi', [
   {"h": "0. Il problema che non sai ancora risolvere", "steps": [{"m": "<b>Il caso:</b> Risolvi il sistema <b>x + y − z = 0</b> (una equazione, tre incognite). Le soluzioni sono infinite. Come le scrivi <b>tutte</b> in poco spazio? E perché con <b>x + y − z = 1</b> lo stesso trucco non funziona?", "s": "Ecco un caso. Il sistema x più y meno z uguale zero ha infinite soluzioni. Come le scrivo tutte, in poco spazio? E perché con x più y meno z uguale uno lo stesso trucco non funziona?"}, {"m": "<b>Perché non ci riesci:</b> Con Gauss sai arrivare a \"infinite soluzioni\", ma non hai un modo per <b>descriverle tutte</b> con pochi vettori, e non hai un criterio per capire che cosa cambia quando a destra c'è 1 invece di 0.", "s": "Con Gauss arrivi a dire infinite soluzioni, ma non sai descriverle tutte con pochi vettori, e non hai un criterio per capire cosa cambia con uno a destra invece di zero."}, {"m": "<b>Lo strumento:</b> Due parole nuove. Lo <b>Span</b> di alcuni vettori è l'insieme di tutte le loro combinazioni λ·u + μ·v: con 2 vettori descrivi infinite soluzioni. Un <b>sottospazio</b> è un insieme che contiene 0 ed è chiuso per somme e multipli: solo i sottospazi si possono scrivere come Span.", "s": "Lo strumento sono due parole nuove. Lo span di alcuni vettori è l'insieme di tutte le loro combinazioni lambda u più mu v. Un sottospazio è un insieme che contiene lo zero ed è chiuso per somme e multipli. Solo i sottospazi si possono scrivere come span."}, {"m": "x + y − z = 0 ⇒ z = x + y", "s": "Risolvo l'equazione rispetto a z: z uguale x più y. x e y sono liberi."}, {"m": "(x, y, z) = (x, y, x + y) = (x, 0, x) + (0, y, y)", "s": "Scrivo la soluzione generale x, y, x più y, e la spezzo in due pezzi: quello con solo x, cioè x zero x, e quello con solo y, cioè zero y y."}, {"m": "= x·(1, 0, 1) + y·(0, 1, 1)", "s": "Raccolgo x nel primo pezzo e y nel secondo: x per uno zero uno più y per zero uno uno."}, {"m": "Soluzioni = Span((1, 0, 1), (0, 1, 1))", "s": "Quindi tutte le infinite soluzioni sono le combinazioni di due vettori soli: è lo span di uno zero uno e zero uno uno."}, {"m": "Con = 1: (0, 0, 0) → 0 + 0 − 0 = 0 ≠ 1 ⇒ 0 non è soluzione", "s": "Ora con uno a destra. Provo zero zero zero: zero più zero meno zero fa zero, non uno. Lo zero non è soluzione."}, {"m": "(1, 0, 0) e (0, 1, 0) sono soluzioni; somma (1, 1, 0): 1 + 1 − 0 = 2 ≠ 1", "s": "Uno zero zero e zero uno zero sono soluzioni, perché danno uno. Ma la loro somma uno uno zero dà uno più uno meno zero, due, non uno."}, {"m": "⇒ non è un sottospazio ⇒ non si scrive come Span", "s": "Sommando due soluzioni esco dall'insieme: non è un sottospazio, quindi non si può scrivere come span."}, {"m": "<b>Formula:</b> W ⊆ V è un sottospazio ⇔ ① 0 ∈ W, ② u, w ∈ W ⇒ u + w ∈ W, ③ w ∈ W, λ ∈ K ⇒ λ·w ∈ W.<br>Span(v₁, …, v<sub>k</sub>) = { λ₁·v₁ + … + λ<sub>k</sub>·v<sub>k</sub> : λ₁, …, λ<sub>k</sub> ∈ K }.", "s": "La regola: W è un sottospazio se contiene lo zero, se la somma di due suoi vettori sta in W, e se ogni multiplo di un suo vettore sta in W. Lo span è l'insieme di tutte le combinazioni lineari."}, {"m": "<b>Casi che risolvi:</b><br>• Quiz: \"quale di questi insiemi è un sottospazio?\" (prima prova se contiene 0).<br>• Scrivere tutte le soluzioni di un sistema <b>omogeneo</b> (= 0) come Span di pochi vettori.<br>• Trovare una base di un sottospazio dato con equazioni.", "s": "Così risolvi: le domande del quiz su quale insieme è un sottospazio, scrivere le soluzioni di un sistema omogeneo come span, e trovare una base di un sottospazio dato con equazioni."}]},
   { h:'1. Che cos\'è un sottospazio', steps:[
@@ -907,9 +1678,74 @@ Lav.video('spazi', 'vid-spazi', [
       <p class="exam">Il <b>rango</b> di una matrice dice quante delle sue colonne sono "davvero diverse" (indipendenti). Con queste due parole rispondi a quasi tutte le domande d'esame su sottospazi e sistemi: "quanto vale dim W?", "quante soluzioni?", "sono una base?".</p>
     </section>
 
+
+    <section class="board">
+      <div class="eyebrow">Come si usa questo capitolo</div>
+      <h2>Anche questo è tutto nuovo: 6 lezioni lente</h2>
+      <p>Come nel capitolo 1: un passo alla volta, con un controllo veloce e il pulsante <b>Non ho capito</b>. Dopo ogni lezione leggi le pagine del libro indicate (file 00 nella cartella del 24/11). Il problema qui sopra lo sai risolvere alla fine della lezione 3.</p>
+    </section>
+
+
+    <section class="board">
+      <div class="eyebrow">Prima guarda, poi studia</div>
+      <h2>Laboratorio visivo: vedere dimensione, rango e basi</h2>
+      <p>Qui le cose del capitolo si vedono e si muovono. Guarda una scena prima della lezione che la usa: ogni lezione ha i pulsanti <b>Prima guarda</b> che ti portano alla scena giusta. Le scene in 3D si girano trascinandole col dito.</p>
+      <div id="vedi-rango"></div>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 1 di 6 · libro pp. 54-55</div>
+      <h2>Due modi di scrivere un sottospazio</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>Span e sottospazi (capitolo 1, lezioni 3 e 4).</p><div class="vbtns"><button data-vedi="cartpar">Prima guarda: equazione e Span</button></div></div>
+      <div id="lesson-rango-1"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 54-55.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 2 di 6 · libro pp. 65-67</div>
+      <h2>La dimensione</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>base e vettori indipendenti (capitolo 1, lezione 6).</p><div class="vbtns"><button data-vedi="dimensione">Prima guarda: la dimensione</button></div></div>
+      <div id="lesson-rango-2"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 65-67.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 3 di 6 · libro pp. 65-68</div>
+      <h2>Il rango, visto in un modo nuovo</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>il rango come numero di pivot (10/11) e lo Span (capitolo 1).</p><div class="vbtns"><button data-vedi="rango">Prima guarda: rango e Span</button></div></div>
+      <div id="lesson-rango-3"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 65-68.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 4 di 6 · libro pp. 68</div>
+      <h2>Estrarre una base</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>il rango (lezione 3) e i vettori di troppo (capitolo 1, lezione 6).</p><div class="vbtns"><button data-vedi="rango">Prima guarda: quali vettori tenere</button></div></div>
+      <div id="lesson-rango-4"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 68.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 5 di 6 · libro pp. 67</div>
+      <h2>Completare a una base</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>"w sta nello Span?" con un sistema (capitolo 1, lezione 4) e la dimensione (lezione 2).</p><div class="vbtns"><button data-vedi="completa">Prima guarda: completare</button></div></div>
+      <div id="lesson-rango-5"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 67.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 6 di 6 · libro pp. 68-70</div>
+      <h2>Sottospazi, dimensione ed equazioni</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>la dimensione (lezione 2) e il passaggio da equazioni a Span (lezione 1).</p><div class="vbtns"><button data-vedi="dimensione">Prima guarda: la dimensione</button></div></div>
+      <div id="lesson-rango-6"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 68-70.</p>
+    </section>
+
+    <div class="divider">— Finite le 6 lezioni: ripasso ed esercizi —</div>
+
     <section class="board">
       <div class="eyebrow">Videolezione</div>
-      <h2>Rifacciamo tutto, un calcolo alla volta</h2>
+      <h2>Ripasso: rifacciamo tutto, un calcolo alla volta</h2>
       <p>Premi <b>Avvia</b>: sulla lavagna compare un calcolo alla volta e la voce lo spiega. Puoi mettere in pausa, tornare indietro o saltare a una scena. Se la voce non parte, il testo sotto la lavagna dice le stesse cose.</p>
       <div id="video-rango"></div>
     </section>
@@ -1086,6 +1922,165 @@ Lav.video('spazi', 'vid-spazi', [
 })();
 </script>
 <script>
+Lav.vedi('vedi-rango', ['cartpar','dimensione','rango','completa','indip']);
+/* Capitolo 2 spiegato da zero: 6 lezioni lente, nell'ordine del libro (pp. 54-55, 65-70). */
+(function(){ const { M } = Lav;
+
+Lav.lesson('rango', 1, 'Due modi di scrivere un sottospazio', [
+  { h:'Equazioni oppure Span',
+    t:'<p>Nel capitolo 1 (lezione 4) hai visto che lo stesso sottospazio si può scrivere in due modi (p. 54):</p><ul><li><b>forma cartesiana</b>: con delle equazioni, per esempio {z = 0};</li><li><b>forma parametrica</b>: come Span di alcuni vettori, per esempio Span((1, 0, 0), (0, 1, 0)).</li></ul><p>Qui impari a passare da una all\'altra, nei due versi.</p>',
+    alt:'Equazioni = "le regole che i vettori devono rispettare". Span = "i mattoni con cui li costruisci". Sono due descrizioni dello stesso insieme.',
+    q:{ type:'choice', text:'{(x, y, z) ∈ R³ : x − 2y + z = 0} è scritto in forma:', opts:['cartesiana (equazione)','parametrica (Span)'], a:0 }, ok:'Giusto: è una equazione.' },
+
+  { h:'Da equazione a Span: ricavo una lettera',
+    t:'<p>W = {x − 2y + z = 0} in R³. Ricavo x: porto −2y e +z dall\'altra parte cambiando segno: <b>x = 2y − z</b>.</p><p>y e z possono essere numeri qualsiasi: sono <b>liberi</b>. Li chiamo y = s, z = t. Allora x = 2s − t.</p><p class="math">(x, y, z) = (2s − t, s, t)</p>',
+    alt:'Una equazione con tre lettere lega solo una lettera alle altre due. Le altre due le scegli tu, la terza viene di conseguenza.',
+    q:{ type:'nums', text:'Con s = 1 e t = 0: (2s − t, s, t) = ( ? , ? , ? )', labels:['x','y','z'], a:[2,1,0] }, ok:'Giusto: (2·1 − 0, 1, 0) = (2, 1, 0). Controllo: 2 − 2·1 + 0 = 0 ✓.' },
+
+  { h:'Spezzo per parametri',
+    t:'<p>Separo il pezzo con s da quello con t (dove una lettera non compare metto 0):</p><p class="math">(2s − t, s, t) = (2s, s, 0) + (−t, 0, t)</p><p>Raccolgo s nel primo pezzo e t nel secondo:</p><p class="math">= s·(2, 1, 0) + t·(−1, 0, 1)</p><p>Quindi <b>W = Span((2, 1, 0), (−1, 0, 1))</b>.</p>',
+    alt:'È lo stesso trucco del capitolo 1: ogni lettera libera si porta dietro un vettore. Il vettore di s si legge guardando i coefficienti di s in ogni posto: 2, 1, 0.',
+    q:{ type:'nums', text:'Controllo che (−1, 0, 1) stia in W: x − 2y + z = ?', labels:['risultato'], a:0 }, ok:'Giusto: −1 − 2·0 + 1 = 0. Sta in W.' },
+
+  { h:'Da Span a equazioni: caso con un vettore',
+    t:'<p>Ora il verso opposto. W = Span((1, 1, 0)). I suoi vettori sono t·(1, 1, 0) = (t, t, 0), cioè:</p><p class="math">x = t, &nbsp; y = t, &nbsp; z = 0</p><p>Tolgo t: x e y sono uguali, quindi <b>x − y = 0</b>, e poi <b>z = 0</b>. W = {x − y = 0, z = 0}.</p>',
+    alt:'"Togliere il parametro" vuol dire trovare relazioni tra x, y, z in cui t non compare più. Qui x = t e y = t danno subito x = y.',
+    q:{ type:'choice', text:'(5, 5, 0) sta in Span((1, 1, 0))?', opts:['Sì: x − y = 0 e z = 0','No'], a:0 }, ok:'Giusto: è 5·(1, 1, 0).' },
+
+  { h:'Da Span a equazioni: caso con due vettori',
+    t:'<p>W = Span((1, 0, 1), (0, 1, 1)). Un vettore di W è a·(1, 0, 1) + b·(0, 1, 1) = (a, 0, a) + (0, b, b) = (a, b, a + b). Quindi:</p><p class="math">x = a, &nbsp; y = b, &nbsp; z = a + b</p><p>Al posto di a metto x e al posto di b metto y: z = x + y, cioè <b>x + y − z = 0</b>.</p>',
+    q:{ type:'choice', text:'(2, 3, 5) sta in W = {x + y − z = 0}?', opts:['Sì','No'], a:0 }, ok:'Giusto: 2 + 3 − 5 = 0. Infatti è 2·(1, 0, 1) + 3·(0, 1, 1).' },
+
+  { h:'Riassunto della lezione 1',
+    t:'<ul><li>Da equazioni a Span: ricava una lettera, chiama le altre s, t, spezza e raccogli.</li><li>Da Span a equazioni: scrivi (x, y, z) con i parametri e togli i parametri.</li><li>Verifica sempre mettendo un vettore nell\'equazione.</li></ul>' }
+]);
+
+Lav.lesson('rango', 2, 'La dimensione', [
+  { h:'Due basi diverse di R²',
+    t:'<p>Dal capitolo 1 sai che (1, 0), (0, 1) sono una base di R². Anche (1, 1), (1, 2) lo sono: non sono multipli (da 1 a 1 moltiplichi per 1, ma 1·1 ≠ 2), quindi sono indipendenti, e generano tutto R² (lo vedi con Gauss: 2 pivot).</p><p>Basi diverse, ma tutte e due hanno <b>2 vettori</b>. È un caso?</p>' },
+
+  { h:'Il teorema: stesso numero',
+    t:'<p>Teorema 2.3.16 (p. 65): <b>tutte le basi di uno stesso spazio V hanno lo stesso numero di vettori</b>.</p><p>Questo numero si chiama <b>dimensione</b> di V e si scrive <b>dim V</b>.</p><p><span class="why mem">a memoria: l\'enunciato</span> La dimostrazione (pp. 65-66) è lunga: all\'esame serve sapere il risultato.</p>',
+    alt:'La dimensione conta "quante direzioni indipendenti" ci sono. Puoi scegliere frecce diverse, ma il loro numero è sempre lo stesso.' },
+
+  { h:'dim Rⁿ = n',
+    t:'<p>La base canonica di Rⁿ è e₁ = (1, 0, …, 0), e₂ = (0, 1, 0, …, 0), … , e<sub>n</sub> = (0, …, 0, 1): sono n vettori. Quindi <b>dim Rⁿ = n</b>.</p><p>dim R² = 2 (il piano), dim R³ = 3 (lo spazio).</p>',
+    q:{ type:'nums', text:'dim R⁵ = ?', labels:['dim'], a:5 }, ok:'Giusto: la base canonica ha 5 vettori.' },
+
+  { h:'Polinomi e matrici',
+    t:'<p>Polinomi di grado al massimo 2: ogni polinomio è a·x² + b·x + c, cioè combinazione di x², x, 1. Questi 3 sono una base, quindi la dimensione è <b>3 = 2 + 1</b>. In generale, grado ≤ n: dimensione <b>n + 1</b> (p. 66).</p><p>Matrici 2 × 2: ogni matrice è combinazione delle 4 matrici con un solo 1: '+M([[1,0],[0,0]])+', '+M([[0,1],[0,0]])+', '+M([[0,0],[1,0]])+', '+M([[0,0],[0,1]])+'. Dimensione <b>4 = 2·2</b>. In generale M(m, n): <b>m·n</b>.</p>',
+    alt:'Conta quanti numeri liberi servono per scrivere l\'oggetto. Un polinomio di grado ≤ 2 ha 3 coefficienti; una matrice 2 × 2 ha 4 caselle.',
+    q:{ type:'nums', text:'dim dei polinomi di grado ≤ 3, e dim di M(2, 3)?', labels:['polinomi','M(2, 3)'], a:[4,6] }, ok:'Giusto: x³, x², x, 1 sono 4; una matrice 2 × 3 ha 6 caselle.' },
+
+  { h:'Rette, piani e lo zero',
+    t:'<p>Span di un vettore non nullo, per esempio Span((1, 2, 3)): una <b>retta</b>, dimensione 1. Span di due vettori indipendenti: un <b>piano</b>, dimensione 2.</p><p>Il sottospazio {0} ha dimensione 0 (non ha vettori di base).</p>',
+    q:{ type:'nums', text:'dim Span((1, 2, 3)) = ?', labels:['dim'], a:1 }, ok:'Giusto: un solo vettore non nullo, quindi una retta.' },
+
+  { h:'Due conseguenze utili',
+    t:'<p>Se dim V = n:</p><ul><li><b>più di n vettori sono per forza dipendenti</b>. In R² tre vettori sono sempre dipendenti;</li><li><b>meno di n vettori non bastano</b> a generare V. In R³ due vettori non generano tutto R³ (fanno al massimo un piano).</li></ul>',
+    alt:'In un piano ci sono solo 2 direzioni indipendenti: un terzo vettore è sempre costruibile con i primi due. E con 2 vettori nello spazio non arrivi fuori dal loro piano.',
+    q:{ type:'choice', text:'(1, 0), (0, 1), (5, 7) in R² sono:', opts:['indipendenti','dipendenti: sono 3 in uno spazio di dimensione 2'], a:1 }, ok:'Giusto: infatti (5, 7) = 5·(1, 0) + 7·(0, 1).' },
+
+  { h:'Riassunto della lezione 2',
+    t:'<ul><li>Tutte le basi hanno lo stesso numero di vettori: dim V.</li><li>dim Rⁿ = n, polinomi di grado ≤ n: n + 1, M(m, n): m·n, {0}: 0.</li><li>Più di n vettori: dipendenti. Meno di n: non generano.</li></ul>' }
+]);
+
+Lav.lesson('rango', 3, 'Il rango, visto in un modo nuovo', [
+  { h:'Quello che sai già',
+    t:'<p>Il 10/11 hai visto il <b>rango</b> di una matrice: fai Gauss e conti le righe non nulle, cioè i <b>pivot</b>.</p><p>Esempio: '+M([[1,2],[2,4]])+'. R2 ← R2 − 2·R1: (2 − 2·1, 4 − 2·2) = (0, 0). Resta una riga non nulla: <b>rk = 1</b>.</p>',
+    q:{ type:'nums', text:'rk '+M([[1,3],[2,5]])+' = ? (fai R2 ← R2 − 2·R1)', labels:['rk'], a:2 }, ok:'Giusto: R2 diventa (2 − 2, 5 − 6) = (0, −1), non nulla. Due pivot.' },
+
+  { h:'Il significato nuovo',
+    t:'<p>Il rango conta anche un\'altra cosa: <b>quante colonne sono indipendenti</b>, cioè la <b>dimensione dello Span delle colonne</b>.</p><p>In '+M([[1,2],[2,4]])+' le colonne sono (1, 2) e (2, 4) = 2·(1, 2): dipendenti. Il loro Span è una retta, dimensione 1. E infatti rk = 1.</p>',
+    alt:'Ogni pivot è una direzione davvero nuova. Contare i pivot = contare le direzioni = dimensione dello Span.' },
+
+  { h:'Un esempio 3 × 3',
+    t:'<p>Vettori v₁ = (1, 0, 1), v₂ = (2, 0, 2), v₃ = (0, 1, 1). Li metto in colonna:</p><p class="math">'+M([[1,2,0],[0,0,1],[1,2,1]])+'</p><p>R3 ← R3 − R1: (1 − 1, 2 − 2, 1 − 0) = (0, 0, 1).</p><p>R3 ← R3 − R2: (0 − 0, 0 − 0, 1 − 1) = (0, 0, 0).</p><p class="math">'+M([[1,2,0],[0,0,1],[0,0,0]])+'</p><p>Due righe non nulle: <b>rk = 2</b>, quindi dim Span(v₁, v₂, v₃) = 2.</p>',
+    q:{ type:'nums', text:'Quanti pivot ha la matrice finale?', labels:['pivot'], a:2 }, ok:'Giusto: il pivot della riga 1 è nella colonna 1, quello della riga 2 nella colonna 3.' },
+
+  { h:'Righe o colonne, stesso numero',
+    t:'<p>Il rango contato con le righe e quello contato con le colonne sono <b>uguali</b>. <span class="why mem">a memoria</span> (la dimostrazione è più avanti nel libro).</p><p>Quindi per <b>contare</b> i vettori indipendenti puoi metterli in riga o in colonna. Per <b>estrarre</b> una base (lezione 4) mettili in colonna.</p>' },
+
+  { h:'Le tre domande d\'esame',
+    t:'<p>k vettori di Rⁿ, messi in una matrice A:</p><ul><li><b>indipendenti</b> ⇔ rk A = k (un pivot per ogni vettore);</li><li><b>generano Rⁿ</b> ⇔ rk A = n;</li><li><b>base di Rⁿ</b> ⇔ k = n = rk A.</li></ul><p>Esempio: (1, 2), (0, 1): '+M([[1,0],[2,1]])+', R2 ← R2 − 2·R1 = (0, 1): rk = 2 = k = n. Base di R².</p>',
+    q:{ type:'choice', text:'(1, 2, 3) e (2, 4, 6) in R³: rk = ?', opts:['1, quindi dipendenti','2, quindi indipendenti'], a:0 }, ok:'Giusto: (2, 4, 6) − 2·(1, 2, 3) = (0, 0, 0). Un solo pivot. (Era l\'esercizio 3 del capitolo 1.)' },
+
+  { h:'Riassunto della lezione 3',
+    t:'<ul><li>rk A = numero di pivot = numero di colonne indipendenti = dim dello Span delle colonne.</li><li>Righe o colonne: stesso rango.</li><li>Indipendenti ⇔ rk = k. Generano Rⁿ ⇔ rk = n. Base ⇔ k = n = rk.</li></ul>' }
+]);
+
+Lav.lesson('rango', 4, 'Estrarre una base', [
+  { h:'Il problema',
+    t:'<p>W = Span(v₁, v₂, v₃) con v₁ = (1, 0, 1), v₂ = (2, 0, 2), v₃ = (0, 1, 1). Questi tre vettori generano W, ma non sono una base: nella lezione 3 il rango era 2, quindi uno è di troppo.</p><p>Vogliamo una base di W: tenere solo i vettori utili (p. 68).</p>' },
+
+  { h:'L\'idea: togliere quelli di troppo',
+    t:'<p>Se un vettore si costruisce con gli altri, toglierlo non cambia lo Span: tutto quello che facevi con lui lo fai con gli altri.</p><p>Togli vettori di troppo finché restano solo vettori indipendenti: quelli sono una base.</p>' },
+
+  { h:'Il metodo: le colonne con il pivot',
+    t:'<p>1) Metti i vettori in <b>colonna</b>. 2) Fai Gauss. 3) Guarda in quali colonne ci sono i pivot. 4) Tieni i vettori <b>originali</b> di quelle colonne.</p><p>Nella lezione 3 la matrice finale era '+M([[1,2,0],[0,0,1],[0,0,0]])+': pivot nelle colonne 1 e 3.</p><p>Base di W: <b>v₁ = (1, 0, 1)</b> e <b>v₃ = (0, 1, 1)</b>. dim W = 2.</p>',
+    alt:'La colonna 2 non ha pivot: vuol dire che v₂ si costruisce con i vettori prima di lui. Infatti v₂ = 2·v₁.',
+    q:{ type:'nums', text:'Verifica che v₂ è di troppo: 2·v₁ = 2·(1, 0, 1) = ( ? , ? , ? )', labels:['1°','2°','3°'], a:[2,0,2] }, ok:'Giusto: (2, 0, 2) = v₂.' },
+
+  { h:'Perché i vettori originali',
+    t:'<p>Gauss cambia le colonne: la colonna di v₁ dopo Gauss è diventata (1, 0, 0), che <b>non</b> sta in W (in W i vettori hanno terzo numero = primo + secondo, e 0 ≠ 1 + 0).</p><p>Gauss serve solo a capire <b>quali</b> colonne tenere. I vettori li prendi dalla lista di partenza.</p>',
+    q:{ type:'choice', text:'La base di W è:', opts:['(1, 0, 1), (0, 1, 1)','(1, 0, 0), (0, 1, 0)'], a:0 }, ok:'Giusto: i vettori originali delle colonne con pivot.' },
+
+  { h:'Un altro esempio, in R²',
+    t:'<p>(1, 1), (2, 2), (0, 1). In colonna: '+M([[1,2,0],[1,2,1]])+'. R2 ← R2 − R1: (1 − 1, 2 − 2, 1 − 0) = (0, 0, 1).</p><p class="math">'+M([[1,2,0],[0,0,1]])+'</p><p>Pivot nelle colonne 1 e 3. Base: (1, 1), (0, 1). Dimensione 2: lo Span è tutto R².</p>',
+    q:{ type:'choice', text:'Quale vettore era di troppo?', opts:['(1, 1)','(2, 2)','(0, 1)'], a:1 }, ok:'Giusto: (2, 2) = 2·(1, 1), e la sua colonna non ha pivot.' },
+
+  { h:'Riassunto della lezione 4',
+    t:'<ul><li>Estrazione: colonne, Gauss, tieni i vettori originali delle colonne con pivot.</li><li>Il numero di vettori tenuti è la dimensione.</li></ul>' }
+]);
+
+Lav.lesson('rango', 5, 'Completare a una base', [
+  { h:'Il problema opposto',
+    t:'<p>Hai v₁ = (1, 1, 0) e v₂ = (−1, 0, 1), indipendenti (non sono multipli). Per una base di R³ ne servono 3, perché dim R³ = 3. Quale vettore aggiungi? (p. 67)</p>' },
+
+  { h:'La regola',
+    t:'<p>Prop. 2.3.20: se aggiungi un vettore che <b>non sta</b> nello Span dei precedenti, restano indipendenti. <span class="why easy">perché: facile</span> se stesse nello Span sarebbe di troppo; se non ci sta, è una direzione nuova.</p><p>Di solito si prova un vettore della base canonica: e₁ = (1, 0, 0), e₂, e₃.</p>' },
+
+  { h:'Provo e₁',
+    t:'<p>e₁ sta in Span(v₁, v₂)? Dovrei trovare a, b con a·(1, 1, 0) + b·(−1, 0, 1) = (1, 0, 0).</p><p>A sinistra: (a, a, 0) + (−b, 0, b) = (a − b, a, b). Uguaglio:</p><p class="math">a − b = 1, &nbsp; a = 0, &nbsp; b = 0</p><p>Con a = 0 e b = 0 la prima dà 0 − 0 = 0 ≠ 1: <b>impossibile</b>. Quindi e₁ non sta nello Span e lo aggiungo.</p><p>Base di R³: <b>(1, 1, 0), (−1, 0, 1), (1, 0, 0)</b>.</p>',
+    alt:'Se il sistema non ha soluzione, nessuna combinazione di v₁ e v₂ dà e₁: e₁ è "fuori dal piano" di v₁ e v₂.',
+    q:{ type:'nums', text:'Con a = 2, b = 1: (a − b, a, b) = ( ? , ? , ? )', labels:['1°','2°','3°'], a:[1,2,1] }, ok:'Giusto: (2 − 1, 2, 1) = (1, 2, 1). Questo sì che sta nello Span.' },
+
+  { h:'Controllo con il rango',
+    t:'<p>Metto i tre vettori in colonna: '+M([[1,'−1',1],[1,0,0],[0,1,0]])+'.</p><p>R2 ← R2 − R1: (1 − 1, 0 − (−1), 0 − 1) = (0, 1, −1).</p><p>R3 ← R3 − R2: (0 − 0, 1 − 1, 0 − (−1)) = (0, 0, 1).</p><p class="math">'+M([[1,'−1',1],[0,1,'−1'],[0,0,1]])+'</p><p>3 pivot: rk = 3. È una base ✓.</p>' },
+
+  { h:'Un altro esempio',
+    t:'<p>v₁ = (1, 0, 1), v₃ = (0, 1, 1) (la base di W della lezione 4). Combinazione: a·(1, 0, 1) + b·(0, 1, 1) = (a, b, a + b).</p><p>e₁ = (1, 0, 0)? Servirebbe a = 1, b = 0 e a + b = 0, ma 1 + 0 = 1 ≠ 0: impossibile. Aggiungo e₁: base di R³ = (1, 0, 1), (0, 1, 1), (1, 0, 0).</p>',
+    q:{ type:'choice', text:'Andava bene anche e₃ = (0, 0, 1)?', opts:['Sì: servirebbe a = 0, b = 0 e a + b = 1, impossibile','No'], a:0 }, ok:'Giusto: anche e₃ è fuori dallo Span.' },
+
+  { h:'Riassunto della lezione 5',
+    t:'<ul><li>Completamento: aggiungi vettori (di solito e₁, e₂, …) che non stanno nello Span, finché arrivi a dim V vettori.</li><li>"Non sta nello Span" = il sistema non ha soluzione.</li><li>Controllo finale: rango = numero di vettori.</li></ul>' }
+]);
+
+Lav.lesson('rango', 6, 'Sottospazi, dimensione ed equazioni', [
+  { h:'Un sottospazio non è più grande dello spazio',
+    t:'<p>Prop. 2.3.25 (p. 69): se W ⊆ V allora <b>dim W ≤ dim V</b>, e dim W = dim V solo se W = V.</p><p>I sottospazi di R³ sono quindi: {0} (dim 0), le rette per l\'origine (dim 1), i piani per l\'origine (dim 2) e R³ (dim 3).</p>',
+    q:{ type:'choice', text:'Un sottospazio di R³ con dimensione 3 è:', opts:['un piano','R³ stesso'], a:1 }, ok:'Giusto: dim W = dim V solo se W = V.' },
+
+  { h:'Scorciatoia: n vettori in dimensione n',
+    t:'<p>Prop. 2.3.23 (p. 68): se dim V = n e hai <b>esattamente n</b> vettori, basta controllare <b>una</b> cosa: o che siano indipendenti, o che generino. L\'altra viene da sola.</p><p>Esempio: (1, 2), (0, 1) in R²: sono 2 vettori in dimensione 2 e non sono multipli, quindi sono indipendenti, quindi sono una base. Fatto.</p>',
+    alt:'Con il numero giusto di vettori, "nessuno è di troppo" e "arrivano ovunque" vanno sempre insieme.',
+    q:{ type:'choice', text:'(2, 1), (4, 2) sono una base di R²?', opts:['Sì','No: (4, 2) = 2·(2, 1), sono dipendenti'], a:1 }, ok:'Giusto.' },
+
+  { h:'Quante equazioni servono',
+    t:'<p>In Rⁿ un sottospazio di dimensione d si scrive con <b>n − d</b> equazioni (indipendenti).</p><p>Il piano {x − 2y + z = 0} in R³: 3 − 2 = 1 equazione. La retta Span((1, 1, 0)) in R³: 3 − 1 = 2 equazioni (x − y = 0 e z = 0, come nella lezione 1).</p>',
+    q:{ type:'nums', text:'Una retta in R⁴: quante equazioni?', labels:['equazioni'], a:3 }, ok:'Giusto: 4 − 1 = 3.' },
+
+  { h:'Il contrario: dimensione dalle equazioni',
+    t:'<p>Se W è dato da equazioni indipendenti: <b>dim W = n − numero di equazioni</b>. (Se non sei sicuro che siano indipendenti: n − rango della matrice dei coefficienti.)</p><p>Esempio: W = {x + y + z + t = 0} in R⁴. Una equazione: dim W = 4 − 1 = 3.</p>',
+    q:{ type:'nums', text:'W = {x + y = 0, z = 0} in R³: dim W = ?', labels:['dim'], a:1 }, ok:'Giusto: 3 − 2 = 1. È una retta: Span((1, −1, 0)).' },
+
+  { h:'Riassunto della lezione 6',
+    t:'<ul><li>W ⊆ V ⇒ dim W ≤ dim V; uguale solo se W = V.</li><li>n vettori in dimensione n: basta indipendenti oppure generano.</li><li>In Rⁿ: dim W = n − numero di equazioni indipendenti.</li></ul><p>Ora sei pronto per le ricette, il laboratorio, il guidato e gli esercizi più sotto, e poi per il Foglio 5.</p>' }
+]);
+
+})();
+</script>
+<script>
 (function(){ const { M } = Lav;
 Lav.video('rango', 'video-rango', [
   {"h": "0. Il problema che non sai ancora risolvere", "steps": [{"m": "<b>Il caso:</b> I tre vettori <b>(1, 2, 3), (2, 4, 7), (3, 6, 10)</b> sono una base di R³? E quanti di loro servono davvero?", "s": "Ecco un caso. I vettori uno due tre, due quattro sette e tre sei dieci sono una base di R tre? E quanti di loro servono davvero?"}, {"m": "<b>Perché non ci riesci:</b> Con il capitolo 1 dovresti scrivere a·v₁ + b·v₂ + c·v₃ = 0 e risolvere un sistema 3 × 3 ogni volta. Con 5 vettori di R⁴ diventa lunghissimo, e comunque non ti dice <b>quanti</b> vettori sono utili.", "s": "Col capitolo uno dovresti scrivere a per v uno più b per v due più c per v tre uguale zero e risolvere un sistema tre per tre, ogni volta. Con più vettori diventa lunghissimo, e comunque non ti dice quanti sono utili."}, {"m": "<b>Lo strumento:</b> Il <b>rango</b>: metti i vettori come righe di una matrice, fai Gauss e conti i <b>pivot</b>. Il numero di pivot è il numero di vettori indipendenti.", "s": "Lo strumento è il rango. Metto i vettori come righe di una matrice, faccio Gauss e conto i pivot. Il numero di pivot è il numero di vettori indipendenti."}, {"m": "<span class=\"mx c3\"><span>1</span><span>2</span><span>3</span><span>2</span><span>4</span><span>7</span><span>3</span><span>6</span><span>10</span></span>", "s": "Metto i tre vettori come righe."}, {"m": "R2 ← R2 − 2·R1: (2 − 2, 4 − 4, 7 − 6) = (0, 0, 1)", "s": "Alla riga due tolgo due volte la riga uno: due meno due, quattro meno quattro, sette meno sei. Viene zero zero uno."}, {"m": "R3 ← R3 − 3·R1: (3 − 3, 6 − 6, 10 − 9) = (0, 0, 1)", "s": "Alla riga tre tolgo tre volte la riga uno: tre meno tre, sei meno sei, dieci meno nove. Viene zero zero uno."}, {"m": "R3 ← R3 − R2: (0, 0, 1 − 1) = (0, 0, 0)", "s": "Alla riga tre tolgo la nuova riga due: viene tutta zero."}, {"m": "2 pivot ⇒ rk = 2 &lt; 3 ⇒ non è una base", "s": "Restano due righe non nulle, cioè due pivot. Il rango è due, meno di tre: non è una base di R tre."}, {"m": "Infatti (1, 2, 3) + (2, 4, 7) = (1 + 2, 2 + 4, 3 + 7) = (3, 6, 10)", "s": "Controllo: il primo più il secondo fa uno più due, due più quattro, tre più sette, cioè tre sei dieci, il terzo vettore. Il terzo non aggiunge niente."}, {"m": "<b>Formula:</b> rk A = numero di pivot dopo Gauss = numero di righe (o colonne) indipendenti.<br>n vettori di Kⁿ sono una base ⇔ rk = n.", "s": "La regola: il rango è il numero di pivot dopo Gauss, cioè il numero di vettori indipendenti. n vettori di K alla n sono una base se e solo se il rango è n."}, {"m": "<b>Casi che risolvi:</b><br>• \"Questi vettori sono una base?\" e \"sono indipendenti?\".<br>• \"Quanto vale dim Span(…)?\": è il rango.<br>• Quante soluzioni ha un sistema (lo usi in Rouché-Capelli).", "s": "Così risolvi: se dei vettori sono una base o sono indipendenti, quanto vale la dimensione di uno span, e quante soluzioni ha un sistema."}]},
@@ -1147,8 +2142,71 @@ Lav.video('rango', 'video-rango', [
     </section>
 
     <section class="board">
+      <div class="eyebrow">Come si usa questo capitolo</div>
+      <h2>Anche questo è tutto nuovo: 6 lezioni lente</h2>
+      <p>Come nei capitoli 1 e 2: un passo alla volta, con un controllo veloce e il pulsante <b>Non ho capito</b>. Prima di ogni lezione guarda la scena del laboratorio (pulsanti <b>Prima guarda</b>). Il problema qui sopra lo sai risolvere alla fine della lezione 4.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Prima guarda, poi studia</div>
+      <h2>Laboratorio visivo: due sottospazi insieme</h2>
+      <p>Qui vedi come due sottospazi si toccano, cosa generano insieme e come si spezza un vettore. Le scene in 3D si girano trascinandole col dito.</p>
+      <div id="vedi-grassmann"></div>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 1 di 6 · libro pp. 57-58</div>
+      <h2>Dove si toccano: l'intersezione</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>i sottospazi (capitolo 1, lezione 3) e il passaggio da equazioni a Span (capitolo 2, lezione 1).</p><div class="vbtns"><button data-vedi="interseca">Prima guarda: due sottospazi che si toccano</button></div></div>
+      <div id="lesson-grassmann-1"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 57-58.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 2 di 6 · libro pp. 58-59</div>
+      <h2>Cosa generano insieme: la somma U + W</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>lo Span (capitolo 1, lezione 4) e il rango come dimensione dello Span (capitolo 2, lezione 3).</p><div class="vbtns"><button data-vedi="sommasp">Prima guarda: sommare un pezzo di U e uno di W</button></div></div>
+      <div id="lesson-grassmann-2"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 58-59.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 3 di 6 · libro pp. 59</div>
+      <h2>Calcolare U ∩ W e U + W in pratica</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le lezioni 1 e 2 di questo capitolo, Gauss con i pivot.</p><div class="vbtns"><button data-vedi="interseca">Prima guarda: ∩ e + insieme</button></div></div>
+      <div id="lesson-grassmann-3"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 59.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 4 di 6 · libro pp. 70-72</div>
+      <h2>La formula di Grassmann</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le lezioni 1-3 e la dimensione (capitolo 2, lezione 2).</p><div class="vbtns"><button data-vedi="interseca">Prima guarda: le 4 dimensioni</button></div></div>
+      <div id="lesson-grassmann-4"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 70-72.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 5 di 6 · libro pp. 59-60 e 72</div>
+      <h2>Somma diretta e supplementari</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>Grassmann (lezione 4) e le simmetriche/antisimmetriche (capitolo 1, lezione 5).</p><div class="vbtns"><button data-vedi="diretta">Prima guarda: spezzare un vettore</button><button data-vedi="interseca">Prima guarda: diretta o no</button></div></div>
+      <div id="lesson-grassmann-5"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 59-60 e 72.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 6 di 6 · libro pp. 64-65</div>
+      <h2>Le coordinate rispetto a una base</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>base e "un solo modo" (capitolo 1, lezione 6) e il sistema per trovare a e b (capitolo 1, lezione 4).</p><div class="vbtns"><button data-vedi="base">Prima guarda: la griglia della base</button><button data-vedi="diretta">Prima guarda: trovare a e b</button></div></div>
+      <div id="lesson-grassmann-6"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 64-65.</p>
+    </section>
+
+    <div class="divider">— Finite le 6 lezioni: ripasso ed esercizi —</div>
+
+    <section class="board">
       <div class="eyebrow">Videolezione</div>
-      <h2>Rifacciamo tutto, un calcolo alla volta</h2>
+      <h2>Ripasso: rifacciamo tutto, un calcolo alla volta</h2>
       <p>Premi <b>Avvia</b>: sulla lavagna compare un calcolo alla volta e la voce lo spiega. Puoi mettere in pausa, tornare indietro o saltare a una scena. Se la voce non parte, il testo sotto la lavagna dice le stesse cose.</p>
       <div id="video-grassmann"></div>
     </section>
@@ -1320,6 +2378,189 @@ Lav.video('rango', 'video-rango', [
     { id:'e8', type:'choice', q:'U ∪ W è un sottospazio quando…', opts:['sempre','solo se uno dei due è contenuto nell\'altro','solo se U ∩ W = {0}'], a:1,
       hint:'Pensa ai due assi di R²: U ∩ W = {0} ma U ∪ W non è un sottospazio.', sol:'Se U ⊆ W allora U ∪ W = W, che è un sottospazio. Altrimenti prendi u ∈ U fuori da W e w ∈ W fuori da U: u + w non sta né in U né in W.' }
   ]);
+})();
+</script>
+<script>
+Lav.vedi('vedi-grassmann', ['sommasp','interseca','diretta','base']);
+/* Capitolo 3 spiegato da zero: 6 lezioni lente, nell'ordine del libro (pp. 57-60, 64-65, 70-73). */
+(function(){ const { M } = Lav;
+
+Lav.lesson('grassmann', 1, 'Dove si toccano: l\'intersezione', [
+  { h:'Due sottospazi nello stesso spazio',
+    t:'<p>Finora hai guardato un sottospazio alla volta. Adesso ne prendi <b>due</b>, U e W, dentro lo stesso spazio V, e ti chiedi: <b>quali vettori stanno in tutti e due?</b></p><p>Esempio in R³: U = {z = 0} è il "pavimento" (i vettori (x, y, 0)). W = {x = 0} è una "parete" (i vettori (0, y, z)).</p><p>Un vettore sta in tutti e due se ha z = 0 <b>e</b> x = 0, cioè è (0, y, 0): sono i vettori sull\'asse y, la riga dove la parete tocca il pavimento.</p>',
+    alt:'Pensa a una stanza: il pavimento e una parete sono due superfici piatte. Si toccano lungo uno spigolo, che è una retta. Quello spigolo è "ciò che hanno in comune".',
+    q:{ type:'choice', text:'(0, 5, 0) sta sia in U = {z = 0} sia in W = {x = 0}?', opts:['Sì: x = 0 e z = 0','No'], a:0 }, ok:'Giusto: ha x = 0 (sta in W) e z = 0 (sta in U).' },
+
+  { h:'La definizione',
+    t:'<p>L\'<b>intersezione</b> di U e W è l\'insieme dei vettori che stanno in U <b>e</b> in W (p. 57):</p><p class="math">U ∩ W = {v ∈ V : v ∈ U e v ∈ W}</p><p>Quando U e W sono scritti con equazioni, la regola è semplice: <b>metti tutte le equazioni insieme</b> in un sistema. Un vettore deve rispettare le regole di U e anche quelle di W.</p>',
+    alt:'Il simbolo ∩ si legge "intersecato" ed è lo stesso degli insiemi del liceo: gli elementi in comune.' },
+
+  { h:'Un esempio con il sistema',
+    t:'<p>U = {x + y + z = 0} e W = {x − y = 0} in R³ (sono due piani). Metto le equazioni insieme:</p><p class="math">x + y + z = 0 &nbsp; e &nbsp; x − y = 0</p><p>Dalla seconda: <b>y = x</b>. La metto nella prima: x + x + z = 0, cioè 2x + z = 0, quindi <b>z = −2x</b>.</p><p>x resta libero. I vettori comuni sono <b>(x, x, −2x)</b>.</p>',
+    q:{ type:'nums', text:'Con x = 1, il vettore (x, x, −2x) è ( ? , ? , ? )', labels:['1°','2°','3°'], a:[1,1,-2] }, ok:'Giusto: (1, 1, −2).' },
+
+  { h:'Scriverla come Span',
+    t:'<p>Raccolgo x: (x, x, −2x) = x·(1, 1, −2). Quindi</p><p class="math">U ∩ W = Span((1, 1, −2))</p><p>È una retta: dim(U ∩ W) = 1. Due piani diversi per l\'origine si toccano in una retta, come pavimento e parete.</p><p>Controllo sempre: (1, 1, −2) in U? 1 + 1 + (−2) = 0 ✓. In W? 1 − 1 = 0 ✓.</p>',
+    alt:'Il controllo finale è importante: metti il vettore trovato in tutte le equazioni. Se viene 0 in tutte, è giusto.',
+    q:{ type:'nums', text:'(2, 2, −4) sta in W = {x − y = 0}? Calcola x − y.', labels:['x − y'], a:0 }, ok:'Giusto: 2 − 2 = 0. È 2·(1, 1, −2), sta nell\'intersezione.' },
+
+  { h:'È sempre un sottospazio',
+    t:'<p>Uso il test del capitolo 1 (lezione 3) su U ∩ W (Prop. 2.2.11):</p><p>① 0 sta in U e in W (sono sottospazi), quindi sta in U ∩ W ✓.</p><p>② Se v e v\' stanno in tutti e due: v + v\' sta in U (U è sottospazio) e sta in W (W è sottospazio), quindi in U ∩ W ✓.</p><p>③ Lo stesso per λ·v ✓.</p><p><span class="why easy">perché: facile</span> ogni regola vale in U e in W, quindi vale anche nella parte comune.</p>',
+    q:{ type:'choice', text:'L\'intersezione di due sottospazi è un sottospazio:', opts:['sempre','solo se sono piani','mai'], a:0 }, ok:'Giusto: sempre.' },
+
+  { h:'Una retta e un piano',
+    t:'<p>Quando uno dei due è scritto come Span, si fa così: prendo il <b>vettore generico</b> di quello con lo Span e lo metto nelle equazioni dell\'altro.</p><p>U = {x + y + z = 0}, W = Span((1, 1, 1)). Il vettore generico di W è t·(1, 1, 1) = (t, t, t). Lo metto nell\'equazione di U:</p><p class="math">t + t + t = 3t = 0 &nbsp; ⇒ &nbsp; t = 0</p><p>L\'unico vettore comune è 0·(1, 1, 1) = (0, 0, 0). Quindi <b>U ∩ W = {0}</b>, dimensione 0: la retta buca il piano solo nell\'origine.</p>',
+    alt:'"Vettore generico" vuol dire scrivere tutti i vettori di W con una lettera: qui (t, t, t). Poi chiedi: per quali t rispetta anche le regole di U?',
+    q:{ type:'nums', text:'U = {x − z = 0}, W = Span((1, 2, 1)). Vettore generico di W: (t, 2t, t). Metti nell\'equazione: x − z = ?', labels:['x − z'], a:0 }, ok:'Giusto: t − t = 0 per ogni t. Allora tutta W sta in U: U ∩ W = W.' },
+
+  { h:'L\'unione invece NON va bene',
+    t:'<p>E i vettori che stanno in <b>almeno uno</b> dei due, cioè U ∪ W? In generale <b>non è un sottospazio</b>.</p><p>Esempio in R²: U = asse x, W = asse y. (1, 0) sta in U, (0, 1) sta in W. Ma la somma (1, 0) + (0, 1) = (1, 1) non sta su nessuno dei due assi: con la somma esci da U ∪ W.</p>',
+    alt:'Se unisci due rette diverse ottieni una "croce". Sommando un vettore di una con uno dell\'altra finisci in mezzo, fuori dalla croce.',
+    q:{ type:'choice', text:'L\'unione dei due assi di R² è un sottospazio?', opts:['Sì','No: (1, 0) + (0, 1) = (1, 1) esce'], a:1 }, ok:'Giusto. Per questo serve un\'altra operazione: la somma U + W (lezione 2).' },
+
+  { h:'Riassunto della lezione 1',
+    t:'<ul><li>U ∩ W = vettori che stanno in tutti e due. È sempre un sottospazio.</li><li>Tutti e due con equazioni: metti le equazioni insieme e risolvi.</li><li>Uno con Span: vettore generico dello Span dentro le equazioni dell\'altro.</li><li>Controlla sempre il risultato in tutte le equazioni.</li><li>U ∪ W di solito <b>non</b> è un sottospazio.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 2, 'Cosa generano insieme: la somma U + W', [
+  { h:'Il più piccolo sottospazio che li contiene',
+    t:'<p>L\'unione non è un sottospazio perché le somme u + w escono. Allora le metto dentro tutte: la <b>somma</b> di U e W è (p. 58)</p><p class="math">U + W = {u + w : u ∈ U, w ∈ W}</p><p>cioè tutti i vettori che ottieni prendendo un pezzo da U e un pezzo da W e sommandoli. È il più piccolo sottospazio che contiene sia U sia W.</p>',
+    alt:'U + W = "tutto quello che puoi costruire se hai a disposizione i vettori di U e i vettori di W".' },
+
+  { h:'Esempio: i due assi',
+    t:'<p>U = asse x = {(a, 0)}, W = asse y = {(0, b)} in R².</p><p class="math">u + w = (a, 0) + (0, b) = (a + 0, 0 + b) = (a, b)</p><p>a e b sono qualsiasi, quindi ottengo <b>ogni</b> vettore di R²: U + W = R². Le due rette insieme generano tutto il piano.</p>',
+    q:{ type:'nums', text:'(3, −2) = u + w con u = (a, 0) su U e w = (0, b) su W. a e b?', labels:['a','b'], a:[3,-2] }, ok:'Giusto: (3, 0) + (0, −2) = (3, −2).' },
+
+  { h:'In pratica: metti insieme i generatori',
+    t:'<p>Se U = Span(u₁, …, u<sub>h</sub>) e W = Span(w₁, …, w<sub>k</sub>), allora (Prop. 2.2.19)</p><p class="math">U + W = Span(u₁, …, u<sub>h</sub>, w₁, …, w<sub>k</sub>)</p><p><span class="why easy">perché: facile</span> un u è una combinazione degli u<sub>i</sub>, un w è una combinazione dei w<sub>j</sub>: sommandoli ottieni una combinazione di tutti.</p><p>Esempio: Span((1, 0, 0)) + Span((0, 1, 0)) = Span((1, 0, 0), (0, 1, 0)) = i vettori (a, b, 0) = il piano {z = 0}.</p>',
+    q:{ type:'choice', text:'Span((1, 0, 0)) + Span((0, 0, 1)) in R³ è:', opts:['il piano {y = 0}','il piano {z = 0}','tutto R³'], a:0 }, ok:'Giusto: a·(1, 0, 0) + c·(0, 0, 1) = (a, 0, c), sempre con y = 0.' },
+
+  { h:'Quanto è grande: il rango',
+    t:'<p>La dimensione di U + W è il <b>rango</b> dei generatori messi insieme (capitolo 2, lezione 3).</p><p>U = Span((1, 2, 0)), W = Span((2, 4, 0), (0, 0, 1)). Generatori insieme: (1, 2, 0), (2, 4, 0), (0, 0, 1).</p><p>Ma (2, 4, 0) = 2·(1, 2, 0): è <b>di troppo</b>. Restano (1, 2, 0) e (0, 0, 1), che non sono multipli. Rango 2: U + W è un piano.</p>',
+    alt:'Mettere insieme i generatori è facile, ma qualcuno può essere costruito con gli altri. Per contare le direzioni vere conti i pivot (o togli quelli di troppo).',
+    q:{ type:'nums', text:'Generatori (1, 0, 1), (0, 1, 1), (1, 1, 2). Quanto vale il rango? (Suggerimento: somma i primi due.)', labels:['rango'], a:2 }, ok:'Giusto: (1, 0, 1) + (0, 1, 1) = (1 + 0, 0 + 1, 1 + 1) = (1, 1, 2). Il terzo è di troppo: rango 2. È l\'esercizio 4 del capitolo 1!' },
+
+  { h:'Attenzione: tanti generatori non vuol dire tanta dimensione',
+    t:'<p>U = Span((1, 1, 0)), W = Span((2, 2, 0)). Ho 2 generatori, ma (2, 2, 0) = 2·(1, 1, 0).</p><p>U e W sono la <b>stessa retta</b>, e U + W è ancora quella retta: dim(U + W) = 1, non 2.</p>',
+    q:{ type:'nums', text:'U = Span((1, −1)), W = Span((−3, 3)) in R². dim(U + W)?', labels:['dim'], a:1 }, ok:'Giusto: (−3, 3) = −3·(1, −1), stessa retta. dim = 1.' },
+
+  { h:'Riassunto della lezione 2',
+    t:'<ul><li>U + W = tutte le somme u + w. È un sottospazio, il più piccolo che contiene U e W.</li><li>U + W = Span(generatori di U e di W insieme).</li><li>dim(U + W) = rango dei generatori messi insieme: togli quelli di troppo.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 3, 'Calcolare U ∩ W e U + W in pratica', [
+  { h:'Dipende da come sono scritti',
+    t:'<p>Un sottospazio può essere scritto con <b>equazioni</b> o come <b>Span</b> (capitolo 2, lezione 1). La regola pratica (p. 59):</p><ul><li><b>U ∩ W</b>: comodo con le <b>equazioni</b> (le metti insieme).</li><li><b>U + W</b>: comodo con gli <b>Span</b> (metti insieme i generatori).</li><li>Se non sono scritti nel modo comodo, prima li <b>trasformi</b>.</li></ul>',
+    alt:'Intersezione = "rispettare tutte le regole" → equazioni. Somma = "usare tutti i mattoni" → generatori.' },
+
+  { h:'∩ con due equazioni',
+    t:'<p>U = {x = 0}, W = {y = 0} in R³. Metto insieme: x = 0 e y = 0. Resta libero solo z.</p><p class="math">U ∩ W = {(0, 0, z)} = Span((0, 0, 1))</p><p>È l\'asse z.</p>',
+    q:{ type:'nums', text:'U = {x = 0}, W = {z = 0} in R³. U ∩ W = Span( ? , ? , ? )', labels:['1°','2°','3°'], a:[0,1,0] }, ok:'Giusto: x = 0 e z = 0 lasciano (0, y, 0) = y·(0, 1, 0).' },
+
+  { h:'+ con due Span: Gauss',
+    t:'<p>U = Span((1, 0, 1)), W = Span((0, 1, 1), (1, 1, 2)). Metto i tre generatori come righe e faccio Gauss:</p><p class="math">'+M([[1,0,1],[0,1,1],[1,1,2]])+'</p><p>R3 ← R3 − R1: (1 − 1, 1 − 0, 2 − 1) = (0, 1, 1). R3 ← R3 − R2: (0 − 0, 1 − 1, 1 − 1) = (0, 0, 0).</p><p class="math">'+M([[1,0,1],[0,1,1],[0,0,0]])+'</p><p>2 pivot: dim(U + W) = 2, e una base di U + W è (1, 0, 1), (0, 1, 1).</p>',
+    alt:'Gauss fa da solo quello che a occhio è difficile: trova i vettori di troppo (diventano righe di zeri) e conta quelli utili (i pivot).',
+    q:{ type:'nums', text:'Righe (1, 2, 0), (0, 1, 1), (1, 3, 1). Dopo R3 ← R3 − R1 e R3 ← R3 − R2, quanti pivot?', labels:['pivot'], a:2 }, ok:'Giusto: R3 − R1 = (0, 1, 1), poi meno R2 = (0, 0, 0). 2 pivot.' },
+
+  { h:'Caso misto: uno con Span, uno con equazioni',
+    t:'<p>Per <b>U ∩ W</b> usi il trucco della lezione 1: vettore generico dello Span dentro le equazioni.</p><p>In R⁴: U = Span((1, 0, 1, 0), (0, 1, 0, 1)), W = {x − z = 0}. Vettore generico di U: a·(1, 0, 1, 0) + b·(0, 1, 0, 1) = (a, b, a, b). Quindi x = a, z = a.</p><p class="math">x − z = a − a = 0 &nbsp; per ogni a, b</p><p>Tutto U sta in W: <b>U ∩ W = U</b>.</p>',
+    q:{ type:'nums', text:'U = Span((1, 2, 0)), W = {x + y − z = 0}. Vettore generico (t, 2t, 0): x + y − z = 3t = 0 dà t = ?', labels:['t'], a:0 }, ok:'Giusto: t + 2t − 0 = 3t = 0, quindi t = 0 e U ∩ W = {0}.' },
+
+  { h:'Se serve U + W ma ho le equazioni',
+    t:'<p>Prima passo da equazioni a Span (capitolo 2, lezione 1), poi metto insieme i generatori.</p><p>U = {z = 0} = {(x, y, 0)} = Span((1, 0, 0), (0, 1, 0)). W = Span((0, 0, 1)).</p><p>U + W = Span((1, 0, 0), (0, 1, 0), (0, 0, 1)) = R³ (3 pivot).</p>',
+    q:{ type:'choice', text:'Per calcolare U + W con U = {x − y = 0}, cosa faccio prima?', opts:['Scrivo U come Span: x = y, quindi (y, y, z) = y·(1, 1, 0) + z·(0, 0, 1)','Metto le equazioni insieme'], a:0 }, ok:'Giusto: per la somma servono i generatori.' },
+
+  { h:'Riassunto della lezione 3',
+    t:'<ul><li>∩: equazioni insieme. Se uno è uno Span: vettore generico nelle equazioni dell\'altro.</li><li>+: generatori insieme, Gauss, dim = numero di pivot.</li><li>Se la forma non è quella comoda, prima trasformala.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 4, 'La formula di Grassmann', [
+  { h:'Contare due volte',
+    t:'<p>Un esempio fuori dalla matematica. 20 studenti seguono Analisi, 15 seguono Geometria, 5 seguono tutte e due. Quanti studenti in tutto?</p><p class="math">20 + 15 = 35, ma i 5 li ho contati due volte: 35 − 5 = 30</p><p>Con i sottospazi è uguale: le "direzioni" che stanno in tutti e due (in U ∩ W) le conto due volte.</p>',
+    q:{ type:'nums', text:'12 fanno calcetto, 8 fanno nuoto, 3 fanno tutti e due. Quanti in tutto?', labels:['totale'], a:17 }, ok:'Giusto: 12 + 8 − 3 = 17.' },
+
+  { h:'La formula',
+    t:'<p><b>Formula di Grassmann</b> (Teorema 2.3.27, p. 70): se U e W sono sottospazi di V (di dimensione finita),</p><p class="math">dim(U + W) = dim U + dim W − dim(U ∩ W)</p><p><span class="why easy">perché: facile l\'idea</span> come per gli studenti: sommi le direzioni di U e di W e togli una volta quelle comuni.</p><p><span class="why mem">a memoria: la formula</span> la dimostrazione vera (pp. 70-71) è lunga.</p>',
+    alt:'Ti servono 3 numeri su 4: dim U, dim W e uno tra dim(U ∩ W) e dim(U + W). Il quarto viene dalla formula.' },
+
+  { h:'Il problema di inizio capitolo, risolto',
+    t:'<p>U = {x + y + z = 0}, W = {x − y = 0} in R³.</p><p>dim U = 3 − 1 = 2 (3 incognite, 1 equazione). dim W = 3 − 1 = 2.</p><p>Nella lezione 1 hai trovato U ∩ W = Span((1, 1, −2)): dim(U ∩ W) = 1.</p><p class="math">dim(U + W) = 2 + 2 − 1 = 3</p><p>Un sottospazio di dimensione 3 dentro R³ è tutto R³: <b>U + W = R³</b>. Senza fare nessun Gauss!</p>',
+    q:{ type:'nums', text:'U = {x + y + z = 0} (dim 2), W = Span((1, 1, 1)) (dim 1), U ∩ W = {0}. dim(U + W) = ?', labels:['dim'], a:3 }, ok:'Giusto: 2 + 1 − 0 = 3, quindi U + W = R³.' },
+
+  { h:'Verifica su un caso che vedi',
+    t:'<p>Pavimento U = {z = 0} e parete W = {x = 0}. dim U = 2, dim W = 2. Si toccano nell\'asse y: dim(U ∩ W) = 1.</p><p class="math">dim(U + W) = 2 + 2 − 1 = 3</p><p>Infatti con i vettori del pavimento e della parete arrivi ovunque: (x, y, z) = (x, y, 0) + (0, 0, z).</p>',
+    q:{ type:'nums', text:'U e W sono la stessa retta in R³. dim U = dim W = dim(U ∩ W) = 1. dim(U + W) = ?', labels:['dim'], a:1 }, ok:'Giusto: 1 + 1 − 1 = 1.' },
+
+  { h:'Il trucco d\'esame: l\'intersezione non può essere solo 0',
+    t:'<p>U e W in R⁵, con dim U = 3 e dim W = 3. Giro la formula:</p><p class="math">dim(U ∩ W) = dim U + dim W − dim(U + W) = 6 − dim(U + W)</p><p>U + W sta dentro R⁵, quindi dim(U + W) ≤ 5. Allora</p><p class="math">dim(U ∩ W) ≥ 6 − 5 = 1</p><p>U e W hanno per forza almeno una retta in comune.</p>',
+    alt:'Due piani (dim 2) in R³: 2 + 2 = 4 è più di 3, quindi devono toccarsi almeno in una retta. In R³ non c\'è "spazio" perché due piani si evitino.',
+    q:{ type:'nums', text:'Due piani U e W per l\'origine in R³. dim(U ∩ W) è almeno…', labels:['almeno'], a:1 }, ok:'Giusto: 2 + 2 − 3 = 1.' },
+
+  { h:'Trovare la dimensione che manca',
+    t:'<p>Esempio: dim U = 2, dim W = 3, dim(U + W) = 4. Allora</p><p class="math">dim(U ∩ W) = 2 + 3 − 4 = 1</p>',
+    q:{ type:'nums', text:'dim U = 3, dim W = 2, dim(U ∩ W) = 0. dim(U + W) = ?', labels:['dim'], a:5 }, ok:'Giusto: 3 + 2 − 0 = 5.' },
+
+  { h:'Riassunto della lezione 4',
+    t:'<ul><li><span class="why mem">a memoria</span> dim(U + W) = dim U + dim W − dim(U ∩ W).</li><li>Con 3 dimensioni trovi la quarta.</li><li>Se dim U + dim W &gt; dim V, allora U ∩ W ≠ {0}.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 5, 'Somma diretta e supplementari', [
+  { h:'Un solo modo o tanti modi',
+    t:'<p>U = asse x, W = asse y in R². (3, −2) = (3, 0) + (0, −2), e non c\'è altro modo: il pezzo su U deve avere y = 0, quello su W deve avere x = 0.</p><p>Ora U = asse x, W = R². (3, −2) = (3, 0) + (0, −2), ma anche = (1, 0) + (2, −2), e = (0, 0) + (3, −2)… <b>infiniti modi</b>.</p><p>La differenza: nel secondo caso U e W hanno in comune tutto l\'asse x, e un pezzo comune lo puoi spostare da una parte all\'altra.</p>',
+    alt:'Se U e W hanno un vettore comune c ≠ 0, puoi togliere c dal pezzo di U e aggiungerlo al pezzo di W: la somma non cambia, ma i pezzi sì.',
+    q:{ type:'choice', text:'Con U = asse x e W = asse y, in quanti modi scrivi (3, −2) = u + w?', opts:['uno solo','infiniti'], a:0 }, ok:'Giusto: u = (3, 0) e w = (0, −2) per forza.' },
+
+  { h:'La definizione',
+    t:'<p>La somma U + W è <b>diretta</b>, e si scrive <b>U ⊕ W</b>, se <b>U ∩ W = {0}</b> (p. 59).</p><p>Questo equivale a (Prop. 2.3.28):</p><ul><li>ogni vettore di U + W si scrive in <b>un solo modo</b> come u + w;</li><li>dim(U + W) = dim U + dim W.</li></ul><p><span class="why easy">perché: facile</span> l\'ultima è Grassmann con dim(U ∩ W) = 0.</p>',
+    q:{ type:'choice', text:'U = {z = 0} e W = {x = 0} in R³. La somma è diretta?', opts:['Sì','No: si toccano nell\'asse y, U ∩ W ≠ {0}'], a:1 }, ok:'Giusto: hanno in comune la retta (0, y, 0).' },
+
+  { h:'Supplementari',
+    t:'<p>Se in più U ⊕ W = V (tutto lo spazio), U e W si dicono <b>supplementari</b>.</p><p>Esempio: U = {x + y + z = 0} e W = Span((1, 1, 1)) in R³. Nella lezione 1: U ∩ W = {0}. Nella lezione 4: dim(U + W) = 2 + 1 = 3. Quindi <b>R³ = U ⊕ W</b>.</p>',
+    q:{ type:'nums', text:'In R⁴, U ⊕ W = R⁴ e dim U = 1. dim W = ?', labels:['dim W'], a:3 }, ok:'Giusto: dim U + dim W = 4, quindi dim W = 4 − 1 = 3.' },
+
+  { h:'Trovare i due pezzi',
+    t:'<p>R³ = U ⊕ W con U = {x + y + z = 0}, W = Span((1, 1, 1)). Spezzo v = (3, 0, 0).</p><p>Il pezzo in W è w = t·(1, 1, 1) = (t, t, t). Il pezzo in U è u = v − w = (3 − t, −t, −t), e deve rispettare x + y + z = 0:</p><p class="math">(3 − t) + (−t) + (−t) = 3 − 3t = 0 &nbsp; ⇒ &nbsp; t = 1</p><p>w = (1, 1, 1), u = (3 − 1, −1, −1) = (2, −1, −1). Controllo: 2 − 1 − 1 = 0 ✓ e (2, −1, −1) + (1, 1, 1) = (3, 0, 0) ✓.</p>',
+    alt:'Scrivo il pezzo di W con una lettera, il pezzo di U è "quello che manca" (v meno il pezzo di W), e impongo che stia in U.',
+    q:{ type:'nums', text:'Stessi U e W. v = (0, 0, 6). u = (−t, −t, 6 − t) deve avere x + y + z = 0. t = ?', labels:['t'], a:2 }, ok:'Giusto: −t − t + 6 − t = 6 − 3t = 0, quindi t = 2. w = (2, 2, 2) e u = (−2, −2, 4).' },
+
+  { h:'Un esempio con le matrici',
+    t:'<p>Nel capitolo 1 (lezione 5) hai visto che ogni matrice quadrata è simmetrica + antisimmetrica: A = (A + <sup>t</sup>A)/2 + (A − <sup>t</sup>A)/2.</p><p>Una matrice sia simmetrica sia antisimmetrica ha <sup>t</sup>A = A e <sup>t</sup>A = −A, quindi A = −A, 2A = 0, A = 0.</p><p>Quindi Simmetriche ∩ Antisimmetriche = {0}, e <b>M(n, n, R) = Simmetriche ⊕ Antisimmetriche</b>: lo specchio della scena "la trasposta è uno specchio" (capitolo 1).</p>',
+    q:{ type:'choice', text:'La scrittura A = S + N (S simmetrica, N antisimmetrica) è:', opts:['unica, perché la somma è diretta','una tra tante'], a:0 }, ok:'Giusto.' },
+
+  { h:'Riassunto della lezione 5',
+    t:'<ul><li>U ⊕ W ⇔ U ∩ W = {0} ⇔ dim(U + W) = dim U + dim W ⇔ un solo modo di spezzare.</li><li>Supplementari: U ⊕ W = V.</li><li>Per spezzare v: pezzo di W con una lettera, pezzo di U = v − (pezzo di W), imponi le equazioni di U.</li></ul>' }
+]);
+
+Lav.lesson('grassmann', 6, 'Le coordinate rispetto a una base', [
+  { h:'L\'indirizzo di un vettore',
+    t:'<p>Con una base B = (v₁, …, v<sub>n</sub>) ogni vettore si scrive in <b>un solo modo</b> come v = λ₁·v₁ + … + λ<sub>n</sub>·v<sub>n</sub> (capitolo 1, lezione 6).</p><p>I numeri (λ₁, …, λ<sub>n</sub>) sono le <b>coordinate</b> di v rispetto a B, e si scrivono [v]<sub>B</sub> (p. 64).</p><p>Con la base canonica è facile: (3, 5) = 3·(1, 0) + 5·(0, 1), quindi le coordinate sono proprio (3, 5).</p>',
+    alt:'Le coordinate sono "le istruzioni per arrivare a v": quanti passi lungo il primo vettore della base, quanti lungo il secondo.' },
+
+  { h:'Con un\'altra base: un\'equazione per ogni posto',
+    t:'<p>B = ((1, 1), (1, 2)), v = (3, 5). Cerco λ₁, λ₂ con</p><p class="math">λ₁·(1, 1) + λ₂·(1, 2) = (λ₁ + λ₂, λ₁ + 2λ₂) = (3, 5)</p><p>Due vettori sono uguali se sono uguali <b>posto per posto</b>:</p><p class="math">1° posto: λ₁ + λ₂ = 3 &nbsp; · &nbsp; 2° posto: λ₁ + 2λ₂ = 5</p><p>Tolgo la prima dalla seconda: (λ₁ + 2λ₂) − (λ₁ + λ₂) = 5 − 3, cioè λ₂ = 2. Nella prima: λ₁ + 2 = 3, λ₁ = 1. <b>[v]<sub>B</sub> = (1, 2)</b>.</p><p>Controllo: 1·(1, 1) + 2·(1, 2) = (1 + 2, 1 + 4) = (3, 5) ✓.</p>',
+    alt:'È il passo che ti è venuto difficile nel capitolo 1. Ricetta fissa: ① scrivi λ₁·v₁ + λ₂·v₂ facendo i conti posto per posto; ② metti "= v" posto per posto: ogni posto è un\'equazione; ③ risolvi il sistema (sottrai o sostituisci); ④ controlla.',
+    q:{ type:'nums', text:'B = ((1, 1), (1, 2)), v = (2, 3). Equazioni λ₁ + λ₂ = 2 e λ₁ + 2λ₂ = 3. λ₁ e λ₂?', labels:['λ₁','λ₂'], a:[1,1] }, ok:'Giusto: sottraendo λ₂ = 3 − 2 = 1, poi λ₁ = 2 − 1 = 1. Controllo: (1, 1) + (1, 2) = (2, 3) ✓.' },
+
+  { h:'L\'ordine della base conta',
+    t:'<p>B\' = ((1, 2), (1, 1)): gli stessi vettori, in ordine diverso. Per v = (3, 5): 2·(1, 2) + 1·(1, 1) = (2 + 1, 4 + 1) = (3, 5). Quindi [v]<sub>B\'</sub> = (2, 1), non (1, 2).</p>',
+    q:{ type:'choice', text:'Cambiando l\'ordine dei vettori della base, le coordinate:', opts:['si scambiano di posto','restano uguali'], a:0 }, ok:'Giusto: per questo una base è una lista ordinata.' },
+
+  { h:'Un altro esempio, sommando le equazioni',
+    t:'<p>B = ((1, 1), (1, −1)), v = (5, 1).</p><p class="math">λ₁·(1, 1) + λ₂·(1, −1) = (λ₁ + λ₂, λ₁ − λ₂) = (5, 1)</p><p>Equazioni: λ₁ + λ₂ = 5 e λ₁ − λ₂ = 1. Qui conviene <b>sommarle</b>: 2λ₁ = 6, λ₁ = 3. Poi 3 + λ₂ = 5, λ₂ = 2.</p><p>Controllo: 3·(1, 1) + 2·(1, −1) = (3 + 2, 3 − 2) = (5, 1) ✓.</p>',
+    q:{ type:'nums', text:'Stessa base, v = (4, 2). λ₁ + λ₂ = 4 e λ₁ − λ₂ = 2. λ₁ e λ₂?', labels:['λ₁','λ₂'], a:[3,1] }, ok:'Giusto: sommando 2λ₁ = 6, λ₁ = 3; poi λ₂ = 4 − 3 = 1.' },
+
+  { h:'Anche polinomi e matrici hanno coordinate',
+    t:'<p>In R₂[x] (polinomi di grado ≤ 2) con la base (1, x, x²): p = 3 + 2x + x² = 3·1 + 2·x + 1·x², quindi [p] = (3, 2, 1).</p><p>In M(2, 2) con la base canonica, le coordinate sono i 4 numeri letti riga per riga: '+M([[1,2],[3,4]])+' ha coordinate (1, 2, 3, 4).</p>',
+    q:{ type:'nums', text:'Coordinate di p = 5 − x + 4x² nella base (1, x, x²)', labels:['di 1','di x','di x²'], a:[5,-1,4] }, ok:'Giusto: (5, −1, 4).' },
+
+  { h:'A cosa servono',
+    t:'<p>Le coordinate trasformano qualsiasi spazio in Kⁿ: invece di polinomi o matrici lavori con liste di numeri, e puoi usare Gauss.</p><p>Esempio: 1 + x, 1 − x, 2 sono indipendenti in R₂[x]? Coordinate: (1, 1, 0), (1, −1, 0), (2, 0, 0). Ma (1, 1, 0) + (1, −1, 0) = (2, 0, 0): il terzo è la somma dei primi due. <b>Dipendenti</b>.</p>',
+    q:{ type:'choice', text:'1, x, 1 + x in R₂[x] sono:', opts:['dipendenti: (1, 0, 0) + (0, 1, 0) = (1, 1, 0)','indipendenti'], a:0 }, ok:'Giusto: 1 + x è la somma di 1 e x.' },
+
+  { h:'Riassunto della lezione 6',
+    t:'<ul><li>[v]<sub>B</sub> = i numeri λ con v = λ₁·v₁ + … + λ<sub>n</sub>·v<sub>n</sub>. Sono unici.</li><li>Si trovano con un sistema: un\'equazione per ogni posto del vettore.</li><li>Controlla sempre rifacendo la combinazione.</li><li>L\'ordine della base conta.</li><li>Con le coordinate polinomi e matrici diventano liste di numeri.</li></ul>' }
+]);
+
 })();
 </script>
 <script>

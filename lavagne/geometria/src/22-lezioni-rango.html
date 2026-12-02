@@ -1,0 +1,159 @@
+<script>
+Lav.vedi('vedi-rango', ['cartpar','dimensione','rango','completa','indip']);
+/* Capitolo 2 spiegato da zero: 6 lezioni lente, nell'ordine del libro (pp. 54-55, 65-70). */
+(function(){ const { M } = Lav;
+
+Lav.lesson('rango', 1, 'Due modi di scrivere un sottospazio', [
+  { h:'Equazioni oppure Span',
+    t:'<p>Nel capitolo 1 (lezione 4) hai visto che lo stesso sottospazio si può scrivere in due modi (p. 54):</p><ul><li><b>forma cartesiana</b>: con delle equazioni, per esempio {z = 0};</li><li><b>forma parametrica</b>: come Span di alcuni vettori, per esempio Span((1, 0, 0), (0, 1, 0)).</li></ul><p>Qui impari a passare da una all\'altra, nei due versi.</p>',
+    alt:'Equazioni = "le regole che i vettori devono rispettare". Span = "i mattoni con cui li costruisci". Sono due descrizioni dello stesso insieme.',
+    q:{ type:'choice', text:'{(x, y, z) ∈ R³ : x − 2y + z = 0} è scritto in forma:', opts:['cartesiana (equazione)','parametrica (Span)'], a:0 }, ok:'Giusto: è una equazione.' },
+
+  { h:'Da equazione a Span: ricavo una lettera',
+    t:'<p>W = {x − 2y + z = 0} in R³. Ricavo x: porto −2y e +z dall\'altra parte cambiando segno: <b>x = 2y − z</b>.</p><p>y e z possono essere numeri qualsiasi: sono <b>liberi</b>. Li chiamo y = s, z = t. Allora x = 2s − t.</p><p class="math">(x, y, z) = (2s − t, s, t)</p>',
+    alt:'Una equazione con tre lettere lega solo una lettera alle altre due. Le altre due le scegli tu, la terza viene di conseguenza.',
+    q:{ type:'nums', text:'Con s = 1 e t = 0: (2s − t, s, t) = ( ? , ? , ? )', labels:['x','y','z'], a:[2,1,0] }, ok:'Giusto: (2·1 − 0, 1, 0) = (2, 1, 0). Controllo: 2 − 2·1 + 0 = 0 ✓.' },
+
+  { h:'Spezzo per parametri',
+    t:'<p>Separo il pezzo con s da quello con t (dove una lettera non compare metto 0):</p><p class="math">(2s − t, s, t) = (2s, s, 0) + (−t, 0, t)</p><p>Raccolgo s nel primo pezzo e t nel secondo:</p><p class="math">= s·(2, 1, 0) + t·(−1, 0, 1)</p><p>Quindi <b>W = Span((2, 1, 0), (−1, 0, 1))</b>.</p>',
+    alt:'È lo stesso trucco del capitolo 1: ogni lettera libera si porta dietro un vettore. Il vettore di s si legge guardando i coefficienti di s in ogni posto: 2, 1, 0.',
+    q:{ type:'nums', text:'Controllo che (−1, 0, 1) stia in W: x − 2y + z = ?', labels:['risultato'], a:0 }, ok:'Giusto: −1 − 2·0 + 1 = 0. Sta in W.' },
+
+  { h:'Da Span a equazioni: caso con un vettore',
+    t:'<p>Ora il verso opposto. W = Span((1, 1, 0)). I suoi vettori sono t·(1, 1, 0) = (t, t, 0), cioè:</p><p class="math">x = t, &nbsp; y = t, &nbsp; z = 0</p><p>Tolgo t: x e y sono uguali, quindi <b>x − y = 0</b>, e poi <b>z = 0</b>. W = {x − y = 0, z = 0}.</p>',
+    alt:'"Togliere il parametro" vuol dire trovare relazioni tra x, y, z in cui t non compare più. Qui x = t e y = t danno subito x = y.',
+    q:{ type:'choice', text:'(5, 5, 0) sta in Span((1, 1, 0))?', opts:['Sì: x − y = 0 e z = 0','No'], a:0 }, ok:'Giusto: è 5·(1, 1, 0).' },
+
+  { h:'Da Span a equazioni: caso con due vettori',
+    t:'<p>W = Span((1, 0, 1), (0, 1, 1)). Un vettore di W è a·(1, 0, 1) + b·(0, 1, 1) = (a, 0, a) + (0, b, b) = (a, b, a + b). Quindi:</p><p class="math">x = a, &nbsp; y = b, &nbsp; z = a + b</p><p>Al posto di a metto x e al posto di b metto y: z = x + y, cioè <b>x + y − z = 0</b>.</p>',
+    q:{ type:'choice', text:'(2, 3, 5) sta in W = {x + y − z = 0}?', opts:['Sì','No'], a:0 }, ok:'Giusto: 2 + 3 − 5 = 0. Infatti è 2·(1, 0, 1) + 3·(0, 1, 1).' },
+
+  { h:'Riassunto della lezione 1',
+    t:'<ul><li>Da equazioni a Span: ricava una lettera, chiama le altre s, t, spezza e raccogli.</li><li>Da Span a equazioni: scrivi (x, y, z) con i parametri e togli i parametri.</li><li>Verifica sempre mettendo un vettore nell\'equazione.</li></ul>' }
+]);
+
+Lav.lesson('rango', 2, 'La dimensione', [
+  { h:'Due basi diverse di R²',
+    t:'<p>Dal capitolo 1 sai che (1, 0), (0, 1) sono una base di R². Anche (1, 1), (1, 2) lo sono: non sono multipli (da 1 a 1 moltiplichi per 1, ma 1·1 ≠ 2), quindi sono indipendenti, e generano tutto R² (lo vedi con Gauss: 2 pivot).</p><p>Basi diverse, ma tutte e due hanno <b>2 vettori</b>. È un caso?</p>' },
+
+  { h:'Il teorema: stesso numero',
+    t:'<p>Teorema 2.3.16 (p. 65): <b>tutte le basi di uno stesso spazio V hanno lo stesso numero di vettori</b>.</p><p>Questo numero si chiama <b>dimensione</b> di V e si scrive <b>dim V</b>.</p><p><span class="why mem">a memoria: l\'enunciato</span> La dimostrazione (pp. 65-66) è lunga: all\'esame serve sapere il risultato.</p>',
+    alt:'La dimensione conta "quante direzioni indipendenti" ci sono. Puoi scegliere frecce diverse, ma il loro numero è sempre lo stesso.' },
+
+  { h:'dim Rⁿ = n',
+    t:'<p>La base canonica di Rⁿ è e₁ = (1, 0, …, 0), e₂ = (0, 1, 0, …, 0), … , e<sub>n</sub> = (0, …, 0, 1): sono n vettori. Quindi <b>dim Rⁿ = n</b>.</p><p>dim R² = 2 (il piano), dim R³ = 3 (lo spazio).</p>',
+    q:{ type:'nums', text:'dim R⁵ = ?', labels:['dim'], a:5 }, ok:'Giusto: la base canonica ha 5 vettori.' },
+
+  { h:'Polinomi e matrici',
+    t:'<p>Polinomi di grado al massimo 2: ogni polinomio è a·x² + b·x + c, cioè combinazione di x², x, 1. Questi 3 sono una base, quindi la dimensione è <b>3 = 2 + 1</b>. In generale, grado ≤ n: dimensione <b>n + 1</b> (p. 66).</p><p>Matrici 2 × 2: ogni matrice è combinazione delle 4 matrici con un solo 1: '+M([[1,0],[0,0]])+', '+M([[0,1],[0,0]])+', '+M([[0,0],[1,0]])+', '+M([[0,0],[0,1]])+'. Dimensione <b>4 = 2·2</b>. In generale M(m, n): <b>m·n</b>.</p>',
+    alt:'Conta quanti numeri liberi servono per scrivere l\'oggetto. Un polinomio di grado ≤ 2 ha 3 coefficienti; una matrice 2 × 2 ha 4 caselle.',
+    q:{ type:'nums', text:'dim dei polinomi di grado ≤ 3, e dim di M(2, 3)?', labels:['polinomi','M(2, 3)'], a:[4,6] }, ok:'Giusto: x³, x², x, 1 sono 4; una matrice 2 × 3 ha 6 caselle.' },
+
+  { h:'Rette, piani e lo zero',
+    t:'<p>Span di un vettore non nullo, per esempio Span((1, 2, 3)): una <b>retta</b>, dimensione 1. Span di due vettori indipendenti: un <b>piano</b>, dimensione 2.</p><p>Il sottospazio {0} ha dimensione 0 (non ha vettori di base).</p>',
+    q:{ type:'nums', text:'dim Span((1, 2, 3)) = ?', labels:['dim'], a:1 }, ok:'Giusto: un solo vettore non nullo, quindi una retta.' },
+
+  { h:'Due conseguenze utili',
+    t:'<p>Se dim V = n:</p><ul><li><b>più di n vettori sono per forza dipendenti</b>. In R² tre vettori sono sempre dipendenti;</li><li><b>meno di n vettori non bastano</b> a generare V. In R³ due vettori non generano tutto R³ (fanno al massimo un piano).</li></ul>',
+    alt:'In un piano ci sono solo 2 direzioni indipendenti: un terzo vettore è sempre costruibile con i primi due. E con 2 vettori nello spazio non arrivi fuori dal loro piano.',
+    q:{ type:'choice', text:'(1, 0), (0, 1), (5, 7) in R² sono:', opts:['indipendenti','dipendenti: sono 3 in uno spazio di dimensione 2'], a:1 }, ok:'Giusto: infatti (5, 7) = 5·(1, 0) + 7·(0, 1).' },
+
+  { h:'Riassunto della lezione 2',
+    t:'<ul><li>Tutte le basi hanno lo stesso numero di vettori: dim V.</li><li>dim Rⁿ = n, polinomi di grado ≤ n: n + 1, M(m, n): m·n, {0}: 0.</li><li>Più di n vettori: dipendenti. Meno di n: non generano.</li></ul>' }
+]);
+
+Lav.lesson('rango', 3, 'Il rango, visto in un modo nuovo', [
+  { h:'Quello che sai già',
+    t:'<p>Il 10/11 hai visto il <b>rango</b> di una matrice: fai Gauss e conti le righe non nulle, cioè i <b>pivot</b>.</p><p>Esempio: '+M([[1,2],[2,4]])+'. R2 ← R2 − 2·R1: (2 − 2·1, 4 − 2·2) = (0, 0). Resta una riga non nulla: <b>rk = 1</b>.</p>',
+    q:{ type:'nums', text:'rk '+M([[1,3],[2,5]])+' = ? (fai R2 ← R2 − 2·R1)', labels:['rk'], a:2 }, ok:'Giusto: R2 diventa (2 − 2, 5 − 6) = (0, −1), non nulla. Due pivot.' },
+
+  { h:'Il significato nuovo',
+    t:'<p>Il rango conta anche un\'altra cosa: <b>quante colonne sono indipendenti</b>, cioè la <b>dimensione dello Span delle colonne</b>.</p><p>In '+M([[1,2],[2,4]])+' le colonne sono (1, 2) e (2, 4) = 2·(1, 2): dipendenti. Il loro Span è una retta, dimensione 1. E infatti rk = 1.</p>',
+    alt:'Ogni pivot è una direzione davvero nuova. Contare i pivot = contare le direzioni = dimensione dello Span.' },
+
+  { h:'Un esempio 3 × 3',
+    t:'<p>Vettori v₁ = (1, 0, 1), v₂ = (2, 0, 2), v₃ = (0, 1, 1). Li metto in colonna:</p><p class="math">'+M([[1,2,0],[0,0,1],[1,2,1]])+'</p><p>R3 ← R3 − R1: (1 − 1, 2 − 2, 1 − 0) = (0, 0, 1).</p><p>R3 ← R3 − R2: (0 − 0, 0 − 0, 1 − 1) = (0, 0, 0).</p><p class="math">'+M([[1,2,0],[0,0,1],[0,0,0]])+'</p><p>Due righe non nulle: <b>rk = 2</b>, quindi dim Span(v₁, v₂, v₃) = 2.</p>',
+    q:{ type:'nums', text:'Quanti pivot ha la matrice finale?', labels:['pivot'], a:2 }, ok:'Giusto: il pivot della riga 1 è nella colonna 1, quello della riga 2 nella colonna 3.' },
+
+  { h:'Righe o colonne, stesso numero',
+    t:'<p>Il rango contato con le righe e quello contato con le colonne sono <b>uguali</b>. <span class="why mem">a memoria</span> (la dimostrazione è più avanti nel libro).</p><p>Quindi per <b>contare</b> i vettori indipendenti puoi metterli in riga o in colonna. Per <b>estrarre</b> una base (lezione 4) mettili in colonna.</p>' },
+
+  { h:'Le tre domande d\'esame',
+    t:'<p>k vettori di Rⁿ, messi in una matrice A:</p><ul><li><b>indipendenti</b> ⇔ rk A = k (un pivot per ogni vettore);</li><li><b>generano Rⁿ</b> ⇔ rk A = n;</li><li><b>base di Rⁿ</b> ⇔ k = n = rk A.</li></ul><p>Esempio: (1, 2), (0, 1): '+M([[1,0],[2,1]])+', R2 ← R2 − 2·R1 = (0, 1): rk = 2 = k = n. Base di R².</p>',
+    q:{ type:'choice', text:'(1, 2, 3) e (2, 4, 6) in R³: rk = ?', opts:['1, quindi dipendenti','2, quindi indipendenti'], a:0 }, ok:'Giusto: (2, 4, 6) − 2·(1, 2, 3) = (0, 0, 0). Un solo pivot. (Era l\'esercizio 3 del capitolo 1.)' },
+
+  { h:'Riassunto della lezione 3',
+    t:'<ul><li>rk A = numero di pivot = numero di colonne indipendenti = dim dello Span delle colonne.</li><li>Righe o colonne: stesso rango.</li><li>Indipendenti ⇔ rk = k. Generano Rⁿ ⇔ rk = n. Base ⇔ k = n = rk.</li></ul>' }
+]);
+
+Lav.lesson('rango', 4, 'Estrarre una base', [
+  { h:'Il problema',
+    t:'<p>W = Span(v₁, v₂, v₃) con v₁ = (1, 0, 1), v₂ = (2, 0, 2), v₃ = (0, 1, 1). Questi tre vettori generano W, ma non sono una base: nella lezione 3 il rango era 2, quindi uno è di troppo.</p><p>Vogliamo una base di W: tenere solo i vettori utili (p. 68).</p>' },
+
+  { h:'L\'idea: togliere quelli di troppo',
+    t:'<p>Se un vettore si costruisce con gli altri, toglierlo non cambia lo Span: tutto quello che facevi con lui lo fai con gli altri.</p><p>Togli vettori di troppo finché restano solo vettori indipendenti: quelli sono una base.</p>' },
+
+  { h:'Il metodo: le colonne con il pivot',
+    t:'<p>1) Metti i vettori in <b>colonna</b>. 2) Fai Gauss. 3) Guarda in quali colonne ci sono i pivot. 4) Tieni i vettori <b>originali</b> di quelle colonne.</p><p>Nella lezione 3 la matrice finale era '+M([[1,2,0],[0,0,1],[0,0,0]])+': pivot nelle colonne 1 e 3.</p><p>Base di W: <b>v₁ = (1, 0, 1)</b> e <b>v₃ = (0, 1, 1)</b>. dim W = 2.</p>',
+    alt:'La colonna 2 non ha pivot: vuol dire che v₂ si costruisce con i vettori prima di lui. Infatti v₂ = 2·v₁.',
+    q:{ type:'nums', text:'Verifica che v₂ è di troppo: 2·v₁ = 2·(1, 0, 1) = ( ? , ? , ? )', labels:['1°','2°','3°'], a:[2,0,2] }, ok:'Giusto: (2, 0, 2) = v₂.' },
+
+  { h:'Perché i vettori originali',
+    t:'<p>Gauss cambia le colonne: la colonna di v₁ dopo Gauss è diventata (1, 0, 0), che <b>non</b> sta in W (in W i vettori hanno terzo numero = primo + secondo, e 0 ≠ 1 + 0).</p><p>Gauss serve solo a capire <b>quali</b> colonne tenere. I vettori li prendi dalla lista di partenza.</p>',
+    q:{ type:'choice', text:'La base di W è:', opts:['(1, 0, 1), (0, 1, 1)','(1, 0, 0), (0, 1, 0)'], a:0 }, ok:'Giusto: i vettori originali delle colonne con pivot.' },
+
+  { h:'Un altro esempio, in R²',
+    t:'<p>(1, 1), (2, 2), (0, 1). In colonna: '+M([[1,2,0],[1,2,1]])+'. R2 ← R2 − R1: (1 − 1, 2 − 2, 1 − 0) = (0, 0, 1).</p><p class="math">'+M([[1,2,0],[0,0,1]])+'</p><p>Pivot nelle colonne 1 e 3. Base: (1, 1), (0, 1). Dimensione 2: lo Span è tutto R².</p>',
+    q:{ type:'choice', text:'Quale vettore era di troppo?', opts:['(1, 1)','(2, 2)','(0, 1)'], a:1 }, ok:'Giusto: (2, 2) = 2·(1, 1), e la sua colonna non ha pivot.' },
+
+  { h:'Riassunto della lezione 4',
+    t:'<ul><li>Estrazione: colonne, Gauss, tieni i vettori originali delle colonne con pivot.</li><li>Il numero di vettori tenuti è la dimensione.</li></ul>' }
+]);
+
+Lav.lesson('rango', 5, 'Completare a una base', [
+  { h:'Il problema opposto',
+    t:'<p>Hai v₁ = (1, 1, 0) e v₂ = (−1, 0, 1), indipendenti (non sono multipli). Per una base di R³ ne servono 3, perché dim R³ = 3. Quale vettore aggiungi? (p. 67)</p>' },
+
+  { h:'La regola',
+    t:'<p>Prop. 2.3.20: se aggiungi un vettore che <b>non sta</b> nello Span dei precedenti, restano indipendenti. <span class="why easy">perché: facile</span> se stesse nello Span sarebbe di troppo; se non ci sta, è una direzione nuova.</p><p>Di solito si prova un vettore della base canonica: e₁ = (1, 0, 0), e₂, e₃.</p>' },
+
+  { h:'Provo e₁',
+    t:'<p>e₁ sta in Span(v₁, v₂)? Dovrei trovare a, b con a·(1, 1, 0) + b·(−1, 0, 1) = (1, 0, 0).</p><p>A sinistra: (a, a, 0) + (−b, 0, b) = (a − b, a, b). Uguaglio:</p><p class="math">a − b = 1, &nbsp; a = 0, &nbsp; b = 0</p><p>Con a = 0 e b = 0 la prima dà 0 − 0 = 0 ≠ 1: <b>impossibile</b>. Quindi e₁ non sta nello Span e lo aggiungo.</p><p>Base di R³: <b>(1, 1, 0), (−1, 0, 1), (1, 0, 0)</b>.</p>',
+    alt:'Se il sistema non ha soluzione, nessuna combinazione di v₁ e v₂ dà e₁: e₁ è "fuori dal piano" di v₁ e v₂.',
+    q:{ type:'nums', text:'Con a = 2, b = 1: (a − b, a, b) = ( ? , ? , ? )', labels:['1°','2°','3°'], a:[1,2,1] }, ok:'Giusto: (2 − 1, 2, 1) = (1, 2, 1). Questo sì che sta nello Span.' },
+
+  { h:'Controllo con il rango',
+    t:'<p>Metto i tre vettori in colonna: '+M([[1,'−1',1],[1,0,0],[0,1,0]])+'.</p><p>R2 ← R2 − R1: (1 − 1, 0 − (−1), 0 − 1) = (0, 1, −1).</p><p>R3 ← R3 − R2: (0 − 0, 1 − 1, 0 − (−1)) = (0, 0, 1).</p><p class="math">'+M([[1,'−1',1],[0,1,'−1'],[0,0,1]])+'</p><p>3 pivot: rk = 3. È una base ✓.</p>' },
+
+  { h:'Un altro esempio',
+    t:'<p>v₁ = (1, 0, 1), v₃ = (0, 1, 1) (la base di W della lezione 4). Combinazione: a·(1, 0, 1) + b·(0, 1, 1) = (a, b, a + b).</p><p>e₁ = (1, 0, 0)? Servirebbe a = 1, b = 0 e a + b = 0, ma 1 + 0 = 1 ≠ 0: impossibile. Aggiungo e₁: base di R³ = (1, 0, 1), (0, 1, 1), (1, 0, 0).</p>',
+    q:{ type:'choice', text:'Andava bene anche e₃ = (0, 0, 1)?', opts:['Sì: servirebbe a = 0, b = 0 e a + b = 1, impossibile','No'], a:0 }, ok:'Giusto: anche e₃ è fuori dallo Span.' },
+
+  { h:'Riassunto della lezione 5',
+    t:'<ul><li>Completamento: aggiungi vettori (di solito e₁, e₂, …) che non stanno nello Span, finché arrivi a dim V vettori.</li><li>"Non sta nello Span" = il sistema non ha soluzione.</li><li>Controllo finale: rango = numero di vettori.</li></ul>' }
+]);
+
+Lav.lesson('rango', 6, 'Sottospazi, dimensione ed equazioni', [
+  { h:'Un sottospazio non è più grande dello spazio',
+    t:'<p>Prop. 2.3.25 (p. 69): se W ⊆ V allora <b>dim W ≤ dim V</b>, e dim W = dim V solo se W = V.</p><p>I sottospazi di R³ sono quindi: {0} (dim 0), le rette per l\'origine (dim 1), i piani per l\'origine (dim 2) e R³ (dim 3).</p>',
+    q:{ type:'choice', text:'Un sottospazio di R³ con dimensione 3 è:', opts:['un piano','R³ stesso'], a:1 }, ok:'Giusto: dim W = dim V solo se W = V.' },
+
+  { h:'Scorciatoia: n vettori in dimensione n',
+    t:'<p>Prop. 2.3.23 (p. 68): se dim V = n e hai <b>esattamente n</b> vettori, basta controllare <b>una</b> cosa: o che siano indipendenti, o che generino. L\'altra viene da sola.</p><p>Esempio: (1, 2), (0, 1) in R²: sono 2 vettori in dimensione 2 e non sono multipli, quindi sono indipendenti, quindi sono una base. Fatto.</p>',
+    alt:'Con il numero giusto di vettori, "nessuno è di troppo" e "arrivano ovunque" vanno sempre insieme.',
+    q:{ type:'choice', text:'(2, 1), (4, 2) sono una base di R²?', opts:['Sì','No: (4, 2) = 2·(2, 1), sono dipendenti'], a:1 }, ok:'Giusto.' },
+
+  { h:'Quante equazioni servono',
+    t:'<p>In Rⁿ un sottospazio di dimensione d si scrive con <b>n − d</b> equazioni (indipendenti).</p><p>Il piano {x − 2y + z = 0} in R³: 3 − 2 = 1 equazione. La retta Span((1, 1, 0)) in R³: 3 − 1 = 2 equazioni (x − y = 0 e z = 0, come nella lezione 1).</p>',
+    q:{ type:'nums', text:'Una retta in R⁴: quante equazioni?', labels:['equazioni'], a:3 }, ok:'Giusto: 4 − 1 = 3.' },
+
+  { h:'Il contrario: dimensione dalle equazioni',
+    t:'<p>Se W è dato da equazioni indipendenti: <b>dim W = n − numero di equazioni</b>. (Se non sei sicuro che siano indipendenti: n − rango della matrice dei coefficienti.)</p><p>Esempio: W = {x + y + z + t = 0} in R⁴. Una equazione: dim W = 4 − 1 = 3.</p>',
+    q:{ type:'nums', text:'W = {x + y = 0, z = 0} in R³: dim W = ?', labels:['dim'], a:1 }, ok:'Giusto: 3 − 2 = 1. È una retta: Span((1, −1, 0)).' },
+
+  { h:'Riassunto della lezione 6',
+    t:'<ul><li>W ⊆ V ⇒ dim W ≤ dim V; uguale solo se W = V.</li><li>n vettori in dimensione n: basta indipendenti oppure generano.</li><li>In Rⁿ: dim W = n − numero di equazioni indipendenti.</li></ul><p>Ora sei pronto per le ricette, il laboratorio, il guidato e gli esercizi più sotto, e poi per il Foglio 5.</p>' }
+]);
+
+})();
+</script>
