@@ -1014,6 +1014,63 @@ window.Lav = (function(){
         +'<br>Soluzione: <b>a = '+fmt(a)+', b = '+fmt(b)+'</b> (una sola). Pezzo in U: '+vec(A)+', pezzo in W: '+vec(B)+'. Controllo: '+vec(A)+' + '+vec(B)+' = '+vec(add(A,B))
         +'<br>U ∩ W = {0} e U + W = R²: <b>R² = U ⊕ W</b>.'; } };
 
+
+  /* ---------- capitolo 4: applicazioni lineari ---------- */
+  const FL = [
+    { n:'f(x, y) = (2x + y, y)', f:p=>[2*p[0]+p[1], p[1]], lin:true, form:p=>'(2·'+fmt(p[0])+' + '+fmt(p[1])+', '+fmt(p[1])+')' },
+    { n:'f(x, y) = (x + 1, y)', f:p=>[p[0]+1, p[1]], lin:false, form:p=>'('+fmt(p[0])+' + 1, '+fmt(p[1])+')' },
+    { n:'f(x, y) = (x·y, y)', f:p=>[p[0]*p[1], p[1]], lin:false, form:p=>'('+fmt(p[0])+'·'+fmt(p[1])+', '+fmt(p[1])+')' }
+  ];
+  S.lineare = { t:'Lineare o no? f(u + v) contro f(u) + f(v)', dim:2,
+    look:'Scegli una funzione f. Le frecce sottili sono u, v e u + v. Le frecce spesse sono dove le manda f. Se f è <b>lineare</b>, il punto f(u + v) (viola) cade esattamente sulla punta di f(u) + f(v) (cerchio verde). Se non è lineare cadono in posti diversi (cerchio rosso). Muovi u e v e prova le tre funzioni.',
+    ctl:[['g','funzione','select',0,FL.map(x=>x.n)],['ux','u, 1°',-2,2,.5,1],['uy','u, 2°',-2,2,.5,0.5],['vx','v, 1°',-2,2,.5,0],['vy','v, 2°',-2,2,.5,1]],
+    draw(V,s,c){ const F=FL[s.g], u=[s.ux,s.uy], v=[s.vx,s.vy], w=add(u,v), fu=F.f(u), fv=F.f(v), fw=F.f(w), sm=add(fu,fv), ok=norm(add(fw,mul(-1,sm)))<1e-9;
+      V.arrow([0,0],u,c.muted,'u',1.5); V.arrow([0,0],v,c.muted,'v',1.5); V.arrow([0,0],w,c.muted,'u + v',1.5);
+      V.arrow([0,0],fu,c.u,'f(u)',3); V.arrow([0,0],fv,c.v,'f(v)',3); V.line(fu,sm,c.v,1.5,[4,4]); V.line(fv,sm,c.u,1.5,[4,4]);
+      V.ring(sm,ok?c.ok:c.bad,11); V.dot(fw,c.w,6,'f(u + v)');
+      return 'f(u) = '+F.form(u)+' = '+vec(fu)+', &nbsp; f(v) = '+F.form(v)+' = '+vec(fv)
+        +'<br>f(u) + f(v) = '+vec(fu)+' + '+vec(fv)+' = '+vec(sm)
+        +'<br>f(u + v) = f'+vec(w)+' = '+F.form(w)+' = '+vec(fw)
+        +'<br>'+(ok?(F.lin?'Uguali: la regola della somma vale. f è <b>lineare</b>.':'Qui per caso vengono uguali: prova altri u e v.'):'<b>Diversi</b>: f(u + v) ≠ f(u) + f(v), quindi f <b>non è lineare</b>.')
+        +' &nbsp; f(0, 0) = '+vec(F.f([0,0]))+(norm(F.f([0,0]))>1e-9?' ≠ (0, 0): già questo basta a dire "non lineare".':''); } };
+
+  const DF = [
+    { n:'allunga e inclina: (2 1 / 0 1)', A:[[2,1],[0,1]] },
+    { n:'ruota di 90°: (0 −1 / 1 0)', A:[[0,-1],[1,0]] },
+    { n:'specchio sull\'asse x: (1 0 / 0 −1)', A:[[1,0],[0,-1]] },
+    { n:'schiaccia su una retta: (1 2 / 2 4)', A:[[1,2],[2,4]] },
+    { n:'schiaccia su una retta: (1 −1 / 1 −1)', A:[[1,-1],[1,-1]] }
+  ];
+  S.deforma = { t:'Un\'applicazione lineare deforma il piano: nucleo e immagine', dim:2,
+    look:'L<sub>A</sub>(v) = A·v. Muovi "da prima a dopo": la griglia si deforma, ma le rette restano rette e l\'origine resta ferma. Il punto blu è v, il viola è A·v. Prova un esempio "schiaccia": tutto il piano finisce su una retta verde (l\'<b>immagine</b>), e i punti della retta rossa finiscono tutti in 0 (il <b>nucleo</b>). Metti v sulla retta rossa e guarda A·v.',
+    ctl:[['g','matrice A','select',0,DF.map(x=>x.n)],['t','da prima (0) a dopo (1)',0,1,.05,1],['x','v, 1°',-2,2,.5,1],['y','v, 2°',-2,2,.5,1]],
+    draw(V,s,c){ const A=DF[s.g].A, t=s.t, Mt=[[1-t+t*A[0][0], t*A[0][1]],[t*A[1][0], 1-t+t*A[1][1]]];
+      const c1=[Mt[0][0],Mt[1][0]], c2=[Mt[0][1],Mt[1][1]], Dt=c1[0]*c2[1]-c1[1]*c2[0];
+      if (Math.abs(Dt)>1e-6) for (let k=-6;k<=6;k++){ V.fullLine(c2,c.muted+'66',1,mul(k,c1)); V.fullLine(c1,c.muted+'66',1,mul(k,c2)); }
+      const det=A[0][0]*A[1][1]-A[0][1]*A[1][0], v=[s.x,s.y], Av=[A[0][0]*v[0]+A[0][1]*v[1], A[1][0]*v[0]+A[1][1]*v[1]], Avt=add(mul(v[0],c1),mul(v[1],c2));
+      let ker='', im='';
+      if (Math.abs(det)<1e-9){ const k=[A[0][1], -A[0][0]], kk=norm(k)>1e-9?k:[A[1][1],-A[1][0]], col=norm([A[0][0],A[1][0]])>1e-9?[A[0][0],A[1][0]]:[A[0][1],A[1][1]];
+        V.fullLine(kk,c.bad,3); if (t>0.95) V.fullLine(col,c.ok,4);
+        const fq = x => x<0 ? '('+fmt(x)+')' : fmt(x), sg = (a,x) => (a<0?' − '+fmt(-a):' + '+fmt(a))+'·'+fq(x);
+        ker='<br><b>Nucleo</b> (retta rossa) = Span('+vec(kk)+'): A·'+vec(kk)+' = ('+fmt(A[0][0])+'·'+fq(kk[0])+sg(A[0][1],kk[1])+', '+fmt(A[1][0])+'·'+fq(kk[0])+sg(A[1][1],kk[1])+') = (0, 0). dim ker = 1.';
+        im='<br><b>Immagine</b> (retta verde) = Span delle colonne = Span('+vec(col)+'): rk A = 1, dim Im = 1. Controllo: 1 + 1 = 2 = dim R².'; }
+      else { ker='<br>Nucleo = {0} (solo l\'origine va in 0): L<sub>A</sub> è <b>iniettiva</b>.'; im='<br>Immagine = tutto R² (rk A = 2): <b>suriettiva</b>. 0 + 2 = 2 = dim R².'; }
+      V.arrow([0,0],c1,c.u,'A·e₁',3); V.arrow([0,0],c2,c.v,'A·e₂',3);
+      V.dot(v,c.u,5,'v'); V.dot(Avt,c.w,6,t>0.95?'A·v':'');
+      const fp = x => x<0 ? '('+fmt(x)+')' : fmt(x), tm = (a,x) => fmt(a)+'·'+fp(x), pm = (a,x) => (a<0?' − '+fmt(-a):' + '+fmt(a))+'·'+fp(x);
+      return 'A·v = '+mx(A)+'·'+vec(v)+' = ('+tm(A[0][0],v[0])+pm(A[0][1],v[1])+', '+tm(A[1][0],v[0])+pm(A[1][1],v[1])+') = <b>'+vec(Av)+'</b>'+ker+im; } };
+
+  S.nucleo3d = { t:'Nello spazio: chi va in 0 (nucleo) e dove si arriva (immagine)', dim:3,
+    look:'f(x, y, z) = (x + y, y + z, x + 2y + z), il problema di inizio capitolo. Il piano verde è l\'<b>immagine</b>: qualunque v prendi, f(v) cade lì sopra, mai fuori. La retta rossa è il <b>nucleo</b>: i v che f manda in (0, 0, 0). Muovi v (blu) e guarda f(v) (viola). Poi muovi "sposta lungo il nucleo": v cambia, ma f(v) resta fermo.',
+    ctl:[['a','v, 1°',-1.5,1.5,.5,1],['b','v, 2°',-1.5,1.5,.5,0],['c','v, 3°',-1.5,1.5,.5,0],['k','sposta lungo il nucleo',-1.5,1.5,.5,0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const K=[1,-1,1], v=add([s.a,s.b,s.c],mul(s.k,K)), f=p=>[p[0]+p[1], p[1]+p[2], p[0]+2*p[1]+p[2]], fv=f(v);
+      V.plane(cross([1,0,1],[1,1,2]),0,c.ok,0.18); V.fullLine(K,c.bad,4);
+      V.arrow([0,0,0],v,c.u,'v',3); V.arrow([0,0,0],fv,c.w,'f(v)',4); V.line(v,fv,c.muted,1,[3,4]);
+      return 'v = '+vec(v)+' → f(v) = ('+fmt(v[0])+' + '+fmt(v[1])+', '+fmt(v[1])+' + '+fmt(v[2])+', '+fmt(v[0])+' + 2·'+fmt(v[1])+' + '+fmt(v[2])+') = <b>'+vec(fv)+'</b>'
+        +(norm(fv)<1e-9?' &nbsp; v sta nel nucleo!':'')
+        +'<br>Nucleo = Span((1, −1, 1)): f(1, −1, 1) = (1 − 1, −1 + 1, 1 − 2 + 1) = (0, 0, 0). dim ker = 1, quindi f <b>non è iniettiva</b>.'
+        +'<br>Immagine = Span((1, 0, 1), (1, 1, 2)) = il piano verde, dim Im = 2: f <b>non è suriettiva</b>. 1 + 2 = 3 = dim R³.'; } };
+
   /* ---------- montaggio ---------- */
   function vedi(id, list){
     const box = document.getElementById(id); if (!box) return;
@@ -2630,8 +2687,71 @@ Lav.video('grassmann', 'video-grassmann', [
     </section>
 
     <section class="board">
+      <div class="eyebrow">Come si usa questo capitolo</div>
+      <h2>Anche questo è tutto nuovo: 6 lezioni lente</h2>
+      <p>Come nei capitoli 1-3: un passo alla volta, con un controllo veloce e il pulsante <b>Non ho capito</b>. Prima di ogni lezione guarda la scena del laboratorio (pulsanti <b>Prima guarda</b>). Il problema qui sopra lo sai risolvere alla fine della lezione 5.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Prima guarda, poi studia</div>
+      <h2>Laboratorio visivo: funzioni che deformano lo spazio</h2>
+      <p>Un'applicazione lineare prende ogni vettore e lo sposta da un'altra parte, deformando il piano o lo spazio senza piegarlo. Qui la vedi lavorare. Le scene in 3D si girano trascinandole col dito.</p>
+      <div id="vedi-lineari"></div>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 1 di 6 · libro pp. 115-117</div>
+      <h2>Che cos'è un'applicazione lineare</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>somma di vettori e multipli (capitolo 1, lezione 1) e le funzioni dal liceo.</p><div class="vbtns"><button data-vedi="lineare">Prima guarda: lineare o no</button></div></div>
+      <div id="lesson-lineari-1"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 115-117.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 2 di 6 · libro pp. 117-120</div>
+      <h2>La matrice di un'applicazione</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>il prodotto riga per colonna (13/11) e la base canonica (capitolo 1, lezione 6).</p><div class="vbtns"><button data-vedi="deforma">Prima guarda: la griglia che si deforma</button><button data-vedi="matrice">Prima guarda: le colonne di A</button></div></div>
+      <div id="lesson-lineari-2"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 117-120.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 3 di 6 · libro pp. 121-122</div>
+      <h2>Il nucleo: chi va in 0</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>i sistemi omogenei con Gauss (10/11) e il passaggio da equazioni a Span (capitolo 2, lezione 1).</p><div class="vbtns"><button data-vedi="nucleo3d">Prima guarda: il nucleo nello spazio</button><button data-vedi="deforma">Prima guarda: il piano che si schiaccia</button></div></div>
+      <div id="lesson-lineari-3"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 121-122.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 4 di 6 · libro pp. 122-123</div>
+      <h2>L'immagine: dove si arriva</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>lo Span e il rango (capitolo 2, lezione 3) e l'estrazione di una base (capitolo 2, lezione 4).</p><div class="vbtns"><button data-vedi="nucleo3d">Prima guarda: l'immagine nello spazio</button></div></div>
+      <div id="lesson-lineari-4"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 122-123.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 5 di 6 · libro pp. 124-126</div>
+      <h2>Il teorema della dimensione</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>nucleo e immagine (lezioni 3 e 4) e "dimensione = incognite − rango" (capitolo 2).</p><div class="vbtns"><button data-vedi="deforma">Prima guarda: 1 + 1 = 2</button><button data-vedi="nucleo3d">Prima guarda: 1 + 2 = 3</button></div></div>
+      <div id="lesson-lineari-5"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 124-126.</p>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow">Lezione 6 di 6 · libro pp. 127-134</div>
+      <h2>La matrice in altre basi</h2>
+      <div class="known"><b>Cosa ti serve sapere già</b><p>le coordinate rispetto a una base (capitolo 3, lezione 6) e la lezione 2.</p><div class="vbtns"><button data-vedi="base">Prima guarda: le coordinate</button></div></div>
+      <div id="lesson-lineari-6"></div>
+      <p class="book">Dopo questa lezione leggi sul libro le pp. 127-134.</p>
+    </section>
+
+    <div class="divider">— Finite le 6 lezioni: ripasso ed esercizi —</div>
+
+    <section class="board">
       <div class="eyebrow">Videolezione</div>
-      <h2>Rifacciamo tutto, un calcolo alla volta</h2>
+      <h2>Ripasso: rifacciamo tutto, un calcolo alla volta</h2>
       <p>Premi <b>Avvia</b>: sulla lavagna compare un calcolo alla volta e la voce lo spiega. Puoi mettere in pausa, tornare indietro o saltare a una scena. Se la voce non parte, il testo sotto la lavagna dice le stesse cose.</p>
       <div id="video-lineari"></div>
     </section>
@@ -2784,6 +2904,167 @@ Lav.video('grassmann', 'video-grassmann', [
     { id:'e7', type:'choice', q:'f: R³ → R³ lineare con ker f = {0}. Allora…', opts:['f è anche suriettiva','f non può essere suriettiva','non si può dire'], a:0, hint:'dim Im f = 3 − 0.', sol:'ker f = {0}, quindi dim ker f = 0. Teorema della dimensione: dim Im f = 3 − 0 = 3 = dim R³, quindi Im f = R³: f è suriettiva, quindi è un isomorfismo.' },
     { id:'e8', type:'choice', q:'f: R₂[x] → R₂[x], f(p) = p′. Quanto vale dim Im f?', opts:['1','2','3'], a:1, hint:'Il nucleo sono i polinomi con derivata zero.', sol:'ker f = {p : p′ = 0} = costanti = Span(1), dim ker f = 1. dim R₂[x] = 3. Teorema della dimensione: dim Im f = 3 − 1 = 2. Infatti Im f = Span(f(1), f(x), f(x²)) = Span(0, 1, 2x) = R₁[x].' }
   ]);
+})();
+</script>
+<script>
+Lav.vedi('vedi-lineari', ['lineare','deforma','matrice','nucleo3d','base']);
+/* Capitolo 4 spiegato da zero: 6 lezioni lente, nell'ordine del libro (pp. 115-134). */
+(function(){ const { M } = Lav;
+
+Lav.lesson('lineari', 1, 'Che cos\'è un\'applicazione lineare', [
+  { h:'Una funzione tra vettori',
+    t:'<p>Dal liceo conosci le funzioni: f(x) = 2x prende un numero e ne restituisce un altro.</p><p>Ora prendo una funzione che prende un <b>vettore</b> e restituisce un <b>vettore</b>. Esempio:</p><p class="math">f: R² → R², &nbsp; f(x, y) = (2x + y, y)</p><p>f(1, 3) = (2·1 + 3, 3) = (5, 3). La scrittura f: R² → R² vuol dire "parte da R² e arriva in R²".</p>',
+    alt:'Pensa a f come a una macchina: entra una freccia (x, y), esce un\'altra freccia. La formula dice come costruire la freccia che esce.',
+    q:{ type:'nums', text:'f(x, y) = (2x + y, y). f(2, −1) = ( ? , ? )', labels:['1°','2°'], a:[3,-1] }, ok:'Giusto: (2·2 + (−1), −1) = (4 − 1, −1) = (3, −1).' },
+
+  { h:'Le due regole',
+    t:'<p>f: V → W è <b>lineare</b> se rispetta le due operazioni degli spazi vettoriali (p. 115):</p><p class="math">① f(u + v) = f(u) + f(v) &nbsp;&nbsp; ② f(λ·v) = λ·f(v)</p><p>Cioè: sommare prima e poi applicare f dà lo stesso risultato che applicare f e poi sommare. Lo stesso per i multipli.</p>',
+    alt:'Lineare = "f va d\'accordo con somma e multipli". Non importa se prima sommi e poi trasformi, o prima trasformi e poi sommi: arrivi nello stesso posto.' },
+
+  { h:'Controllo la regola ① con i numeri',
+    t:'<p>f(x, y) = (2x + y, y), u = (1, 0), v = (0, 1).</p><p>f(u) = (2·1 + 0, 0) = (2, 0). f(v) = (2·0 + 1, 1) = (1, 1). f(u) + f(v) = (2 + 1, 0 + 1) = (3, 1).</p><p>u + v = (1, 1), f(u + v) = (2·1 + 1, 1) = (3, 1).</p><p>Uguali ✓. (Per dimostrare la linearità si fa con u, v generici, ma l\'idea è questa.)</p>',
+    q:{ type:'nums', text:'Stessa f, u = (1, 1), v = (2, 0). f(u + v) = f(3, 1) = ( ? , ? )', labels:['1°','2°'], a:[7,1] }, ok:'Giusto: (2·3 + 1, 1) = (7, 1). E f(u) + f(v) = (3, 1) + (4, 0) = (7, 1) ✓.' },
+
+  { h:'Il test veloce: f(0) = 0',
+    t:'<p>Se f è lineare, allora <b>f(0) = 0</b>: con la regola ② e λ = 0, f(0·v) = 0·f(v) = 0.</p><p>Quindi: se f(0) ≠ 0, f <b>non</b> è lineare. Esempio f(x, y) = (x + 1, y): f(0, 0) = (0 + 1, 0) = (1, 0) ≠ (0, 0). Non lineare.</p><p><span class="why easy">perché: facile</span> è la regola ② con il numero 0.</p>',
+    q:{ type:'choice', text:'f(x, y) = (x − y, 3) è lineare?', opts:['Sì','No: f(0, 0) = (0, 3) ≠ (0, 0)'], a:1 }, ok:'Giusto: il 3 fisso rovina tutto.' },
+
+  { h:'Attenzione: f(0) = 0 non basta',
+    t:'<p>f(x, y) = (x·y, y): f(0, 0) = (0, 0), ma non è lineare. Prova la regola ② con λ = 2 e v = (1, 1):</p><p>f(2·(1, 1)) = f(2, 2) = (2·2, 2) = (4, 2). Invece 2·f(1, 1) = 2·(1·1, 1) = 2·(1, 1) = (2, 2).</p><p>(4, 2) ≠ (2, 2): <b>non lineare</b>. Prodotti tra variabili, quadrati, radici, seni rendono f non lineare.</p>',
+    alt:'Una f lineare ha solo pezzi del tipo "numero per x", "numero per y", sommati. Niente costanti da sole, niente x·y, niente x².',
+    q:{ type:'choice', text:'Quale è lineare?', opts:['f(x, y) = (3x − y, x)','f(x, y) = (x², y)','f(x, y) = (x, y + 2)'], a:0 }, ok:'Giusto: solo numeri per x e per y, sommati.' },
+
+  { h:'L\'esempio più importante: A·x',
+    t:'<p>Prendi una matrice A, per esempio A = '+M([[2,1],[0,1]])+'. La funzione L<sub>A</sub>(v) = A·v (prodotto riga per colonna) è lineare (Prop. 4.1.19), perché A·(u + v) = A·u + A·v e A·(λv) = λ·A·v.</p><p>L<sub>A</sub>(x, y) = (2x + 1y, 0x + 1y) = (2x + y, y): è proprio la f di prima!</p>',
+    q:{ type:'nums', text:'A = '+M([[1,2],[3,0]])+'. A·(1, 1) = ( ? , ? )', labels:['1°','2°'], a:[3,3] }, ok:'Giusto: (1·1 + 2·1, 3·1 + 0·1) = (3, 3).' },
+
+  { h:'Riassunto della lezione 1',
+    t:'<ul><li>Lineare: f(u + v) = f(u) + f(v) e f(λv) = λ·f(v).</li><li>Test veloce: se f(0) ≠ 0 non è lineare.</li><li>Costanti sole, x·y, x² ⇒ non lineare.</li><li>Ogni matrice A dà una f lineare: L<sub>A</sub>(v) = A·v.</li></ul>' }
+]);
+
+Lav.lesson('lineari', 2, 'La matrice di un\'applicazione', [
+  { h:'Dalla formula alla matrice',
+    t:'<p>Nella lezione 1 hai visto che A·v dà una f lineare. Vale anche il contrario: <b>ogni f lineare da Kⁿ a Kᵐ è A·v per una sola matrice A</b> (Cor. 4.1.7).</p><p>Come la trovo? Scrivo i coefficienti della formula riga per riga.</p><p class="math">f(x, y) = (2x + y, 3x − y) &nbsp; ⇒ &nbsp; A = '+M([[2,1],[3,'−1']])+'</p><p>Riga 1: coefficienti di x e y nel 1° posto (2 e 1). Riga 2: quelli del 2° posto (3 e −1).</p>',
+    alt:'Ogni posto del vettore che esce è una riga della matrice. Ogni lettera (x, y, z) è una colonna. Dove una lettera manca metti 0.',
+    q:{ type:'nums', text:'f(x, y) = (x − 4y, 5y). Seconda riga di A?', labels:['coeff. di x','coeff. di y'], a:[0,5] }, ok:'Giusto: nel 2° posto x non c\'è (0) e y ha 5.' },
+
+  { h:'Le colonne sono f(e₁), f(e₂)',
+    t:'<p>Un altro modo, quello del libro: <b>la colonna i di A è f(eᵢ)</b>.</p><p>f(x, y) = (2x + y, 3x − y): f(e₁) = f(1, 0) = (2, 3) → 1ª colonna. f(e₂) = f(0, 1) = (1, −1) → 2ª colonna. Stessa A di prima ✓.</p><p><span class="why easy">perché: facile</span> in A·e₁ ogni riga "pesca" solo il primo numero, quindi esce la prima colonna.</p>',
+    q:{ type:'nums', text:'f(x, y, z) = (x + z, y − z). f(e₃) = f(0, 0, 1) = 3ª colonna di A:', labels:['1°','2°'], a:[1,-1] }, ok:'Giusto: (0 + 1, 0 − 1) = (1, −1).' },
+
+  { h:'Le dimensioni della matrice',
+    t:'<p>f: Kⁿ → Kᵐ ha matrice <b>m × n</b>: m righe (quanti numeri escono) e n colonne (quanti numeri entrano).</p><p>f(x, y, z) = (x + z, y − z) va da R³ a R²: A è 2 × 3, '+M([[1,0,1],[0,1,'−1']])+'.</p>',
+    q:{ type:'choice', text:'f: R² → R⁴ ha matrice:', opts:['4 × 2','2 × 4'], a:0 }, ok:'Giusto: 4 righe (escono 4 numeri), 2 colonne (entrano 2 numeri).' },
+
+  { h:'Cosa fa al piano',
+    t:'<p>Guarda la scena "la griglia che si deforma": e₁ = (1, 0) va sulla 1ª colonna, e₂ = (0, 1) sulla 2ª. Ogni altro vettore segue: v = x·e₁ + y·e₂ va in x·f(e₁) + y·f(e₂) (per la linearità).</p><p>Per questo basta sapere dove vanno e₁ ed e₂ per sapere tutto (Prop. 4.1.18): la griglia quadrata diventa la griglia fatta dalle due colonne.</p>',
+    alt:'Una f lineare è decisa da cosa fa ai vettori di una base. È come sapere dove vanno i due "mattoni": tutto il resto è costruito con i mattoni, quindi segue.',
+    q:{ type:'nums', text:'f(e₁) = (2, 0), f(e₂) = (1, 1). f(3, 2) = 3·f(e₁) + 2·f(e₂) = ( ? , ? )', labels:['1°','2°'], a:[8,2] }, ok:'Giusto: 3·(2, 0) + 2·(1, 1) = (6, 0) + (2, 2) = (8, 2).' },
+
+  { h:'Il problema di inizio capitolo',
+    t:'<p>f(x, y, z) = (x + y, y + z, x + 2y + z). Riga per riga:</p><p class="math">A = '+M([[1,1,0],[0,1,1],[1,2,1]])+'</p><p>Controllo con le colonne: f(e₁) = f(1, 0, 0) = (1, 0, 1) ✓ (1ª colonna).</p>',
+    q:{ type:'nums', text:'f(e₂) = f(0, 1, 0) = ?', labels:['1°','2°','3°'], a:[1,1,2] }, ok:'Giusto: (0 + 1, 1 + 0, 0 + 2 + 0) = (1, 1, 2), la 2ª colonna.' },
+
+  { h:'Riassunto della lezione 2',
+    t:'<ul><li>f lineare Kⁿ → Kᵐ ⇔ f(v) = A·v con A m × n.</li><li>A: coefficienti della formula, una riga per ogni posto.</li><li>Colonna i di A = f(eᵢ).</li><li>f è decisa da cosa fa su una base.</li></ul>' }
+]);
+
+Lav.lesson('lineari', 3, 'Il nucleo: chi va in 0', [
+  { h:'I vettori che spariscono',
+    t:'<p>Il <b>nucleo</b> di f è l\'insieme dei vettori che f manda in 0 (p. 121):</p><p class="math">ker f = {v ∈ V : f(v) = 0}</p><p>Esempio: f(x, y) = (x + 2y, 2x + 4y). f(2, −1) = (2 − 2, 4 − 4) = (0, 0): (2, −1) sta nel nucleo.</p>',
+    alt:'"ker" viene dall\'inglese kernel. Nel disegno sono i punti che la deformazione schiaccia tutti sull\'origine.',
+    q:{ type:'choice', text:'f(x, y) = (x + 2y, 2x + 4y). (−4, 2) sta nel nucleo?', opts:['Sì: (−4 + 4, −8 + 8) = (0, 0)','No'], a:0 }, ok:'Giusto: è −2·(2, −1).' },
+
+  { h:'Il nucleo si trova con un sistema',
+    t:'<p>f(v) = A·v, quindi f(v) = 0 vuol dire <b>A·v = 0</b>: un sistema omogeneo, che sai risolvere con Gauss.</p><p>f(x, y) = (x + 2y, 2x + 4y): x + 2y = 0 e 2x + 4y = 0. La seconda è 2 volte la prima, resta x = −2y. y libero = t:</p><p class="math">(x, y) = (−2t, t) = t·(−2, 1) &nbsp; ⇒ &nbsp; ker f = Span((−2, 1))</p>',
+    q:{ type:'nums', text:'f(x, y) = (x − y, 3x − 3y). Il nucleo è Span((1, ?))', labels:['2°'], a:1 }, ok:'Giusto: x − y = 0 dà x = y, cioè t·(1, 1).' },
+
+  { h:'È un sottospazio',
+    t:'<p>ker f è sempre un sottospazio (p. 121): f(0) = 0, quindi 0 ∈ ker f. Se f(u) = 0 e f(v) = 0 allora f(u + v) = f(u) + f(v) = 0 + 0 = 0. Se f(v) = 0, f(λv) = λ·0 = 0.</p><p><span class="why easy">perché: facile</span> sono le due regole della linearità.</p>' },
+
+  { h:'Nel problema di inizio capitolo',
+    t:'<p>A = '+M([[1,1,0],[0,1,1],[1,2,1]])+'. Gauss: R3 ← R3 − R1 = (0, 1, 1), poi R3 ← R3 − R2 = (0, 0, 0).</p><p>Restano x + y = 0 e y + z = 0. Dalla seconda y = −z, dalla prima x = −y = z. z = t libero:</p><p class="math">(t, −t, t) = t·(1, −1, 1) &nbsp; ⇒ &nbsp; ker f = Span((1, −1, 1))</p><p>Controllo: f(1, −1, 1) = (1 − 1, −1 + 1, 1 − 2 + 1) = (0, 0, 0) ✓.</p>',
+    q:{ type:'nums', text:'Allora f(2, −2, 2) = ?', labels:['1°','2°','3°'], a:[0,0,0] }, ok:'Giusto: è 2·(1, −1, 1), sta nel nucleo.' },
+
+  { h:'Iniettiva ⇔ nucleo = {0}',
+    t:'<p>f è <b>iniettiva</b> se vettori diversi vanno in posti diversi. Per una f lineare c\'è un test semplice (Prop. 4.2.2):</p><p class="math">f iniettiva ⇔ ker f = {0}</p><p>Se nel nucleo c\'è un v ≠ 0, allora v e 0 vanno tutti e due in 0: due vettori diversi nello stesso posto. Nel problema: ker f = Span((1, −1, 1)) ≠ {0}, quindi f <b>non è iniettiva</b>.</p><p><span class="why easy">perché: facile</span> f(u) = f(w) ⇔ f(u − w) = 0 ⇔ u − w ∈ ker f.</p>',
+    alt:'Iniettiva = "non incolla mai due punti diversi". Se il nucleo ha più dell\'origine, quei punti vengono incollati sull\'origine.',
+    q:{ type:'choice', text:'f(x, y) = (x, x + y). ker f? (risolvi x = 0, x + y = 0)', opts:['{0}: iniettiva','una retta: non iniettiva'], a:0 }, ok:'Giusto: x = 0 e poi y = 0.' },
+
+  { h:'Riassunto della lezione 3',
+    t:'<ul><li>ker f = vettori che vanno in 0. È un sottospazio.</li><li>Si trova risolvendo A·v = 0 (Gauss, lettere libere, Span).</li><li>f iniettiva ⇔ ker f = {0}.</li></ul>' }
+]);
+
+Lav.lesson('lineari', 4, 'L\'immagine: dove si arriva', [
+  { h:'Tutti i punti di arrivo',
+    t:'<p>L\'<b>immagine</b> di f è l\'insieme di tutti i vettori che escono da f (p. 122):</p><p class="math">Im f = {f(v) : v ∈ V}</p><p>Esempio: f(x, y) = (x + 2y, 2x + 4y) = (x + 2y)·(1, 2). Qualunque v prendi, esce un multiplo di (1, 2): Im f = Span((1, 2)), una retta.</p>',
+    alt:'Nel disegno: dopo la deformazione, tutto il piano finisce dentro l\'immagine. Se l\'immagine è una retta, il piano è stato schiacciato su quella retta.',
+    q:{ type:'choice', text:'(3, 6) sta in Im f?', opts:['Sì: è 3·(1, 2), per esempio f(3, 0) = (3, 6)','No'], a:0 }, ok:'Giusto.' },
+
+  { h:'Immagine = Span delle colonne',
+    t:'<p>A·v = x·(1ª colonna) + y·(2ª colonna) + … Quindi (Cor. 4.2.8):</p><p class="math">Im f = Span(colonne di A) &nbsp;&nbsp; e &nbsp;&nbsp; dim Im f = rk A</p><p>Esempio: A = '+M([[1,2],[2,4]])+'. Colonne (1, 2) e (2, 4) = 2·(1, 2). Rango 1, Im f = Span((1, 2)).</p><p><span class="why easy">perché: facile</span> A·(x, y) = x·(1, 2) + y·(2, 4) è una combinazione delle colonne.</p>',
+    q:{ type:'nums', text:'A = '+M([[1,0,1],[0,1,1]])+'. dim Im f = rk A = ?', labels:['dim Im'], a:2 }, ok:'Giusto: due righe non multiple, rango 2. Im f = R².' },
+
+  { h:'Una base dell\'immagine',
+    t:'<p>Fai Gauss su A e guarda dove stanno i pivot. Prendi le colonne <b>originali</b> di A in quelle posizioni (capitolo 2, lezione 4).</p><p>Problema: A = '+M([[1,1,0],[0,1,1],[1,2,1]])+' ridotta a '+M([[1,1,0],[0,1,1],[0,0,0]])+'. Pivot nelle colonne 1 e 2.</p><p class="math">Im f = Span((1, 0, 1), (1, 1, 2)), dim Im f = 2</p><p>È il piano verde della scena "nucleo e immagine nello spazio".</p>',
+    alt:'Le colonne della matrice ridotta non vanno bene per l\'immagine (Gauss le cambia). Servono solo per sapere quali colonne originali prendere.',
+    q:{ type:'choice', text:'Per la base di Im f prendo le colonne:', opts:['di A originale, dove ci sono i pivot','della matrice ridotta'], a:0 }, ok:'Giusto.' },
+
+  { h:'Suriettiva',
+    t:'<p>f: V → W è <b>suriettiva</b> se arriva dappertutto: Im f = W, cioè dim Im f = dim W.</p><p>Problema: dim Im f = 2 ma W = R³ ha dimensione 3. <b>Non suriettiva</b>: per esempio (1, 0, 0) non si raggiunge mai.</p>',
+    q:{ type:'choice', text:'f: R³ → R² con rk A = 2 è suriettiva?', opts:['Sì: dim Im = 2 = dim R²','No'], a:0 }, ok:'Giusto.' },
+
+  { h:'Riassunto della lezione 4',
+    t:'<ul><li>Im f = tutti i vettori f(v). È un sottospazio di W.</li><li>Im f = Span(colonne di A), dim Im f = rk A.</li><li>Base: colonne originali dove Gauss mette i pivot.</li><li>Suriettiva ⇔ dim Im f = dim W.</li></ul>' }
+]);
+
+Lav.lesson('lineari', 5, 'Il teorema della dimensione', [
+  { h:'Lo sai già dal capitolo 2',
+    t:'<p>Per A·v = 0 con n incognite: dim delle soluzioni = <b>n − rk A</b> (le lettere libere). Le soluzioni sono il nucleo, e rk A è dim Im f. Quindi:</p><p class="math">dim ker f = n − dim Im f &nbsp; ⇔ &nbsp; n = dim ker f + dim Im f</p><p>Questo è il <b>teorema della dimensione</b> (Teorema 4.2.9, p. 124): dim V = dim ker f + dim Im f.</p><p><span class="why easy">perché: facile per le matrici</span> è il conto delle lettere libere. <span class="why mem">a memoria</span> la dimostrazione generale.</p>',
+    alt:'Le n direzioni di partenza si dividono in due gruppi: quelle schiacciate a zero (nucleo) e quelle che arrivano da qualche parte (immagine). Insieme fanno n.',
+    q:{ type:'nums', text:'f: R⁵ → R³ con rk A = 2. dim ker f = 5 − 2 = ?', labels:['dim ker'], a:3 }, ok:'Giusto: 3 lettere libere. Era il tuo esercizio 4 del capitolo 2.' },
+
+  { h:'Il problema risolto con il teorema',
+    t:'<p>f: R³ → R³ del problema, rk A = 2 (lezione 4).</p><p class="math">dim ker f = 3 − 2 = 1 ≠ 0 &nbsp; ⇒ &nbsp; non iniettiva</p><p>Senza nemmeno calcolare il nucleo sapevi già che non era iniettiva. Controllo: 1 + 2 = 3 ✓.</p>',
+    q:{ type:'nums', text:'f: R⁴ → R⁴ con dim ker f = 1. dim Im f = ?', labels:['dim Im'], a:3 }, ok:'Giusto: 4 − 1 = 3.' },
+
+  { h:'Conseguenze da quiz',
+    t:'<ul><li>dim V &gt; dim W ⇒ f <b>non</b> iniettiva. Esempio R³ → R²: dim Im ≤ 2, quindi dim ker ≥ 3 − 2 = 1.</li><li>dim V &lt; dim W ⇒ f <b>non</b> suriettiva. Esempio R² → R³: dim Im ≤ 2 &lt; 3.</li><li>dim V = dim W ⇒ iniettiva ⇔ suriettiva (se dim ker = 0 allora dim Im = n, e viceversa).</li></ul>',
+    alt:'Da uno spazio grande a uno piccolo devi per forza schiacciare qualcosa. Da uno piccolo a uno grande non riesci a riempire tutto.',
+    q:{ type:'choice', text:'f: R⁴ → R³ lineare può essere iniettiva?', opts:['No: dim ker ≥ 4 − 3 = 1','Sì, dipende da f'], a:0 }, ok:'Giusto.' },
+
+  { h:'Isomorfismo',
+    t:'<p>Se f è iniettiva e suriettiva si chiama <b>isomorfismo</b>. Per f: Kⁿ → Kⁿ con matrice A quadrata: isomorfismo ⇔ rk A = n ⇔ A invertibile.</p><p>Esempio: A = '+M([[2,1],[0,1]])+', rango 2: isomorfismo. Nella scena "deforma" la griglia si storce ma non si schiaccia.</p>',
+    q:{ type:'choice', text:'A = '+M([[1,2],[2,4]])+'. L<sub>A</sub> è un isomorfismo?', opts:['No: rk A = 1, schiaccia su una retta','Sì'], a:0 }, ok:'Giusto.' },
+
+  { h:'Riassunto della lezione 5',
+    t:'<ul><li><span class="why mem">a memoria</span> dim V = dim ker f + dim Im f.</li><li>Per le matrici: dim ker = n − rk A.</li><li>Grande → piccolo: mai iniettiva. Piccolo → grande: mai suriettiva.</li><li>Stessa dimensione: iniettiva ⇔ suriettiva ⇔ isomorfismo.</li></ul>' }
+]);
+
+Lav.lesson('lineari', 6, 'La matrice in altre basi', [
+  { h:'Quando lo spazio non è Kⁿ',
+    t:'<p>Fin qui f andava da Kⁿ a Kᵐ e la matrice si leggeva dalla formula. E se f lavora sui polinomi? Esempio: f(p) = p′ (la derivata), da R₂[x] a R₂[x].</p><p>Con le coordinate (capitolo 3, lezione 6) ogni polinomio diventa una lista di numeri: 3 + 5x + 4x² → (3, 5, 4) nella base (1, x, x²). Così anche f diventa una matrice.</p>' },
+
+  { h:'La ricetta',
+    t:'<p>B = (v₁, …, v<sub>n</sub>) base di partenza, C base di arrivo. La matrice <b>[f]<sup>B</sup><sub>C</sub></b> si fa così (par. 4.3):</p><ol><li>calcola f(v₁), …, f(v<sub>n</sub>);</li><li>scrivi le <b>coordinate</b> di ognuno nella base C;</li><li>mettile in <b>colonna</b>.</li></ol><p>È la stessa idea di "colonna i = f(eᵢ)", con basi qualsiasi.</p>',
+    alt:'Colonna j = "dove va il j-esimo vettore della base di partenza, scritto con la base di arrivo".' },
+
+  { h:'La derivata',
+    t:'<p>B = C = (1, x, x²). ① f(1) = 0, f(x) = 1, f(x²) = 2x.</p><p>② Coordinate: 0 → (0, 0, 0); 1 = 1·1 + 0·x + 0·x² → (1, 0, 0); 2x = 0·1 + 2·x + 0·x² → (0, 2, 0).</p><p>③ In colonna:</p><p class="math">[f]<sup>B</sup><sub>B</sub> = '+M([[0,1,0],[0,0,2],[0,0,0]])+'</p>',
+    q:{ type:'nums', text:'Coordinate di f(x²) = 2x nella base (1, x, x²):', labels:['di 1','di x','di x²'], a:[0,2,0] }, ok:'Giusto: è la 3ª colonna.' },
+
+  { h:'Usarla: [f(v)] = [f]·[v]',
+    t:'<p>p = 3 + 5x + 4x², coordinate (3, 5, 4). Moltiplico (Prop. 4.3.4):</p><p class="math">'+M([[0,1,0],[0,0,2],[0,0,0]])+'·(3, 5, 4) = (0·3 + 1·5 + 0·4, 0·3 + 0·5 + 2·4, 0) = (5, 8, 0)</p><p>(5, 8, 0) è 5 + 8x. Derivata diretta: p′ = 5 + 2·4x = 5 + 8x ✓.</p>',
+    q:{ type:'nums', text:'p = 1 + 2x + 3x², coordinate (1, 2, 3). [f]·(1, 2, 3) = ?', labels:['1°','2°','3°'], a:[2,6,0] }, ok:'Giusto: (2, 2·3, 0) = (2, 6, 0), cioè p′ = 2 + 6x.' },
+
+  { h:'Nucleo e immagine con la matrice',
+    t:'<p>Rango di '+M([[0,1,0],[0,0,2],[0,0,0]])+' = 2 (due righe non nulle e non multiple). dim Im f = 2, dim ker f = 3 − 2 = 1.</p><p>Il nucleo sono i polinomi con derivata 0: le costanti, Span(1). L\'immagine sono i polinomi di grado ≤ 1, Span(1, x). 1 + 2 = 3 ✓.</p>',
+    q:{ type:'choice', text:'La derivata su R₂[x] è iniettiva?', opts:['No: le costanti vanno tutte in 0','Sì'], a:0 }, ok:'Giusto: ker f = Span(1) ≠ {0}.' },
+
+  { h:'Riassunto della lezione 6',
+    t:'<ul><li>[f]<sup>B</sup><sub>C</sub>: colonna j = coordinate di f(v<sub>j</sub>) nella base C.</li><li>[f(v)]<sub>C</sub> = [f]<sup>B</sup><sub>C</sub>·[v]<sub>B</sub>.</li><li>Nucleo, immagine e rango si calcolano sulla matrice, come per Kⁿ.</li></ul>' }
+]);
+
 })();
 </script>
 <script>

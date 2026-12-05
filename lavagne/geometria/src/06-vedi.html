@@ -336,6 +336,63 @@
         +'<br>Soluzione: <b>a = '+fmt(a)+', b = '+fmt(b)+'</b> (una sola). Pezzo in U: '+vec(A)+', pezzo in W: '+vec(B)+'. Controllo: '+vec(A)+' + '+vec(B)+' = '+vec(add(A,B))
         +'<br>U ∩ W = {0} e U + W = R²: <b>R² = U ⊕ W</b>.'; } };
 
+
+  /* ---------- capitolo 4: applicazioni lineari ---------- */
+  const FL = [
+    { n:'f(x, y) = (2x + y, y)', f:p=>[2*p[0]+p[1], p[1]], lin:true, form:p=>'(2·'+fmt(p[0])+' + '+fmt(p[1])+', '+fmt(p[1])+')' },
+    { n:'f(x, y) = (x + 1, y)', f:p=>[p[0]+1, p[1]], lin:false, form:p=>'('+fmt(p[0])+' + 1, '+fmt(p[1])+')' },
+    { n:'f(x, y) = (x·y, y)', f:p=>[p[0]*p[1], p[1]], lin:false, form:p=>'('+fmt(p[0])+'·'+fmt(p[1])+', '+fmt(p[1])+')' }
+  ];
+  S.lineare = { t:'Lineare o no? f(u + v) contro f(u) + f(v)', dim:2,
+    look:'Scegli una funzione f. Le frecce sottili sono u, v e u + v. Le frecce spesse sono dove le manda f. Se f è <b>lineare</b>, il punto f(u + v) (viola) cade esattamente sulla punta di f(u) + f(v) (cerchio verde). Se non è lineare cadono in posti diversi (cerchio rosso). Muovi u e v e prova le tre funzioni.',
+    ctl:[['g','funzione','select',0,FL.map(x=>x.n)],['ux','u, 1°',-2,2,.5,1],['uy','u, 2°',-2,2,.5,0.5],['vx','v, 1°',-2,2,.5,0],['vy','v, 2°',-2,2,.5,1]],
+    draw(V,s,c){ const F=FL[s.g], u=[s.ux,s.uy], v=[s.vx,s.vy], w=add(u,v), fu=F.f(u), fv=F.f(v), fw=F.f(w), sm=add(fu,fv), ok=norm(add(fw,mul(-1,sm)))<1e-9;
+      V.arrow([0,0],u,c.muted,'u',1.5); V.arrow([0,0],v,c.muted,'v',1.5); V.arrow([0,0],w,c.muted,'u + v',1.5);
+      V.arrow([0,0],fu,c.u,'f(u)',3); V.arrow([0,0],fv,c.v,'f(v)',3); V.line(fu,sm,c.v,1.5,[4,4]); V.line(fv,sm,c.u,1.5,[4,4]);
+      V.ring(sm,ok?c.ok:c.bad,11); V.dot(fw,c.w,6,'f(u + v)');
+      return 'f(u) = '+F.form(u)+' = '+vec(fu)+', &nbsp; f(v) = '+F.form(v)+' = '+vec(fv)
+        +'<br>f(u) + f(v) = '+vec(fu)+' + '+vec(fv)+' = '+vec(sm)
+        +'<br>f(u + v) = f'+vec(w)+' = '+F.form(w)+' = '+vec(fw)
+        +'<br>'+(ok?(F.lin?'Uguali: la regola della somma vale. f è <b>lineare</b>.':'Qui per caso vengono uguali: prova altri u e v.'):'<b>Diversi</b>: f(u + v) ≠ f(u) + f(v), quindi f <b>non è lineare</b>.')
+        +' &nbsp; f(0, 0) = '+vec(F.f([0,0]))+(norm(F.f([0,0]))>1e-9?' ≠ (0, 0): già questo basta a dire "non lineare".':''); } };
+
+  const DF = [
+    { n:'allunga e inclina: (2 1 / 0 1)', A:[[2,1],[0,1]] },
+    { n:'ruota di 90°: (0 −1 / 1 0)', A:[[0,-1],[1,0]] },
+    { n:'specchio sull\'asse x: (1 0 / 0 −1)', A:[[1,0],[0,-1]] },
+    { n:'schiaccia su una retta: (1 2 / 2 4)', A:[[1,2],[2,4]] },
+    { n:'schiaccia su una retta: (1 −1 / 1 −1)', A:[[1,-1],[1,-1]] }
+  ];
+  S.deforma = { t:'Un\'applicazione lineare deforma il piano: nucleo e immagine', dim:2,
+    look:'L<sub>A</sub>(v) = A·v. Muovi "da prima a dopo": la griglia si deforma, ma le rette restano rette e l\'origine resta ferma. Il punto blu è v, il viola è A·v. Prova un esempio "schiaccia": tutto il piano finisce su una retta verde (l\'<b>immagine</b>), e i punti della retta rossa finiscono tutti in 0 (il <b>nucleo</b>). Metti v sulla retta rossa e guarda A·v.',
+    ctl:[['g','matrice A','select',0,DF.map(x=>x.n)],['t','da prima (0) a dopo (1)',0,1,.05,1],['x','v, 1°',-2,2,.5,1],['y','v, 2°',-2,2,.5,1]],
+    draw(V,s,c){ const A=DF[s.g].A, t=s.t, Mt=[[1-t+t*A[0][0], t*A[0][1]],[t*A[1][0], 1-t+t*A[1][1]]];
+      const c1=[Mt[0][0],Mt[1][0]], c2=[Mt[0][1],Mt[1][1]], Dt=c1[0]*c2[1]-c1[1]*c2[0];
+      if (Math.abs(Dt)>1e-6) for (let k=-6;k<=6;k++){ V.fullLine(c2,c.muted+'66',1,mul(k,c1)); V.fullLine(c1,c.muted+'66',1,mul(k,c2)); }
+      const det=A[0][0]*A[1][1]-A[0][1]*A[1][0], v=[s.x,s.y], Av=[A[0][0]*v[0]+A[0][1]*v[1], A[1][0]*v[0]+A[1][1]*v[1]], Avt=add(mul(v[0],c1),mul(v[1],c2));
+      let ker='', im='';
+      if (Math.abs(det)<1e-9){ const k=[A[0][1], -A[0][0]], kk=norm(k)>1e-9?k:[A[1][1],-A[1][0]], col=norm([A[0][0],A[1][0]])>1e-9?[A[0][0],A[1][0]]:[A[0][1],A[1][1]];
+        V.fullLine(kk,c.bad,3); if (t>0.95) V.fullLine(col,c.ok,4);
+        const fq = x => x<0 ? '('+fmt(x)+')' : fmt(x), sg = (a,x) => (a<0?' − '+fmt(-a):' + '+fmt(a))+'·'+fq(x);
+        ker='<br><b>Nucleo</b> (retta rossa) = Span('+vec(kk)+'): A·'+vec(kk)+' = ('+fmt(A[0][0])+'·'+fq(kk[0])+sg(A[0][1],kk[1])+', '+fmt(A[1][0])+'·'+fq(kk[0])+sg(A[1][1],kk[1])+') = (0, 0). dim ker = 1.';
+        im='<br><b>Immagine</b> (retta verde) = Span delle colonne = Span('+vec(col)+'): rk A = 1, dim Im = 1. Controllo: 1 + 1 = 2 = dim R².'; }
+      else { ker='<br>Nucleo = {0} (solo l\'origine va in 0): L<sub>A</sub> è <b>iniettiva</b>.'; im='<br>Immagine = tutto R² (rk A = 2): <b>suriettiva</b>. 0 + 2 = 2 = dim R².'; }
+      V.arrow([0,0],c1,c.u,'A·e₁',3); V.arrow([0,0],c2,c.v,'A·e₂',3);
+      V.dot(v,c.u,5,'v'); V.dot(Avt,c.w,6,t>0.95?'A·v':'');
+      const fp = x => x<0 ? '('+fmt(x)+')' : fmt(x), tm = (a,x) => fmt(a)+'·'+fp(x), pm = (a,x) => (a<0?' − '+fmt(-a):' + '+fmt(a))+'·'+fp(x);
+      return 'A·v = '+mx(A)+'·'+vec(v)+' = ('+tm(A[0][0],v[0])+pm(A[0][1],v[1])+', '+tm(A[1][0],v[0])+pm(A[1][1],v[1])+') = <b>'+vec(Av)+'</b>'+ker+im; } };
+
+  S.nucleo3d = { t:'Nello spazio: chi va in 0 (nucleo) e dove si arriva (immagine)', dim:3,
+    look:'f(x, y, z) = (x + y, y + z, x + 2y + z), il problema di inizio capitolo. Il piano verde è l\'<b>immagine</b>: qualunque v prendi, f(v) cade lì sopra, mai fuori. La retta rossa è il <b>nucleo</b>: i v che f manda in (0, 0, 0). Muovi v (blu) e guarda f(v) (viola). Poi muovi "sposta lungo il nucleo": v cambia, ma f(v) resta fermo.',
+    ctl:[['a','v, 1°',-1.5,1.5,.5,1],['b','v, 2°',-1.5,1.5,.5,0],['c','v, 3°',-1.5,1.5,.5,0],['k','sposta lungo il nucleo',-1.5,1.5,.5,0],['spin','fai girare','check',1]],
+    draw(V,s,c){ const K=[1,-1,1], v=add([s.a,s.b,s.c],mul(s.k,K)), f=p=>[p[0]+p[1], p[1]+p[2], p[0]+2*p[1]+p[2]], fv=f(v);
+      V.plane(cross([1,0,1],[1,1,2]),0,c.ok,0.18); V.fullLine(K,c.bad,4);
+      V.arrow([0,0,0],v,c.u,'v',3); V.arrow([0,0,0],fv,c.w,'f(v)',4); V.line(v,fv,c.muted,1,[3,4]);
+      return 'v = '+vec(v)+' → f(v) = ('+fmt(v[0])+' + '+fmt(v[1])+', '+fmt(v[1])+' + '+fmt(v[2])+', '+fmt(v[0])+' + 2·'+fmt(v[1])+' + '+fmt(v[2])+') = <b>'+vec(fv)+'</b>'
+        +(norm(fv)<1e-9?' &nbsp; v sta nel nucleo!':'')
+        +'<br>Nucleo = Span((1, −1, 1)): f(1, −1, 1) = (1 − 1, −1 + 1, 1 − 2 + 1) = (0, 0, 0). dim ker = 1, quindi f <b>non è iniettiva</b>.'
+        +'<br>Immagine = Span((1, 0, 1), (1, 1, 2)) = il piano verde, dim Im = 2: f <b>non è suriettiva</b>. 1 + 2 = 3 = dim R³.'; } };
+
   /* ---------- montaggio ---------- */
   function vedi(id, list){
     const box = document.getElementById(id); if (!box) return;
